@@ -4,10 +4,21 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Points to your local secrets file, which lives outside this repo -->
+    <UserSecretsId>33924d90-84bd-4a66-a745-da82683ee1b8</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- snake_case names for tables and columns -->
+    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <!-- Needed by the dotnet ef tool (migrations); not shipped with the app -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <!-- EF Core for Postgres (also brings Npgsql, the Postgres driver) -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
 
 </Project>

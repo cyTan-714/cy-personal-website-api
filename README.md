@@ -7,6 +7,7 @@ For now it's a small ASP.NET Core API that the site's "Ping the API" button call
 ## Tech stack
 
 - ASP.NET Core (.NET 10) with minimal APIs
+- PostgreSQL on Neon's free plan, with Entity Framework Core and migrations
 - Docker, using a multi-stage build
 - Hosted on Render's free plan, deployed automatically on every push to `main`
 
@@ -16,12 +17,39 @@ For now it's a small ASP.NET Core API that the site's "Ping the API" button call
 |---|---|---|
 | GET | `/` | Plain text: "My API is running" |
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
+| POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
 
 ## Configuration
 
-`AllowedOrigins` in `appsettings.json` lists the websites that may call the API from a browser (CORS). Secrets, like database passwords once there are any, never go in this repo. They live in Render's environment settings.
+`AllowedOrigins` in `appsettings.json` lists the websites that may call the API from a browser (CORS).
+
+Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
+
+- **Render:** the `ConnectionStrings__Default` environment variable, pointing at Neon's `production` branch
+- **Your computer:** .NET user secrets, pointing at Neon's `development` branch
+
+You can paste Neon's `postgresql://` URL as it is. `Data/DatabaseUrl.cs` converts it for Npgsql.
+
+## Database
+
+Neon branches work like git branches for the database: `development` is a copy of `production`, so local testing never touches live data.
+
+Migrations run automatically when the app starts. After changing a model, create a new migration:
+
+```bash
+dotnet ef migrations add <Name>
+```
 
 ## Run it locally
+
+First time only: install the EF Core tool and save your development connection string.
+
+```bash
+dotnet tool install --global dotnet-ef --version 10.0.15
+dotnet user-secrets set "ConnectionStrings:Default" 'postgresql://...'
+```
+
+Then:
 
 ```bash
 dotnet run
