@@ -19,6 +19,13 @@ public static class AuthEndpoints
         // Everything below starts with /api/auth, like Route::prefix('api/auth')->group(...)
         var auth = app.MapGroup("/api/auth");
 
+        // Is sign-up open? The site's sign-up page asks this before showing the form.
+        // It only reads a setting, so it's a GET that anyone may call.
+        auth.MapGet("/registration", (IConfiguration config) => new
+        {
+            open = config.GetValue<bool>("Auth:AllowRegistration")
+        });
+
         // Sign up. Closed unless the Auth:AllowRegistration setting is true.
         auth.MapPost("/register", async (RegisterRequest request, UserManager<AppUser> users, IConfiguration config) =>
         {

@@ -10,6 +10,11 @@ Accept: application/json
 
 ###
 
+# Is sign-up open?
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/registration
+
+###
+
 # Sign up (works on your computer, where Auth:AllowRegistration is true)
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
 Content-Type: application/json
