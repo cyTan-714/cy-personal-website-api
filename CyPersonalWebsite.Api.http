@@ -1,6 +1,11 @@
 @CyPersonalWebsite.Api_HostAddress = http://localhost:5016
 
-GET {{CyPersonalWebsite.Api_HostAddress}}/weatherforecast/
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/hello
+Accept: application/json
+
+###
+
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/pings
 Accept: application/json
 
 ###
