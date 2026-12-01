@@ -19,6 +19,7 @@ It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping
 | GET | `/` | Plain text: "My API is running" |
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
 | POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
+| GET | `/api/auth/registration` | `{ "open": true }` or `{ "open": false }`: whether sign-up is open |
 | POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`) |
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes |
 | POST | `/api/auth/logout` | Signs out |
