@@ -2,12 +2,13 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-For now it's a small ASP.NET Core API that the site's "Ping the API" button calls. It will grow into the backend for my exercise tracker.
+It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping button and user accounts, and it will grow into the backend for my exercise tracker.
 
 ## Tech stack
 
 - ASP.NET Core (.NET 10) with minimal APIs
 - PostgreSQL on Neon's free plan, with Entity Framework Core and migrations
+- Accounts with ASP.NET Core Identity, signed in with a secure cookie
 - Docker, using a multi-stage build
 - Hosted on Render's free plan, deployed automatically on every push to `main`
 
@@ -18,10 +19,16 @@ For now it's a small ASP.NET Core API that the site's "Ping the API" button call
 | GET | `/` | Plain text: "My API is running" |
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
 | POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
+| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`) |
+| POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes |
+| POST | `/api/auth/logout` | Signs out |
+| GET | `/api/auth/me` | The signed-in user's email and display name, or 401 |
 
 ## Configuration
 
 `AllowedOrigins` in `appsettings.json` lists the websites that may call the API from a browser (CORS).
+
+`Auth:AllowRegistration` opens or closes sign-up. It's `false` in `appsettings.json`, so the live API never accepts sign-ups by accident, and `true` in `appsettings.Development.json` for testing on your computer. To open it on Render, add `Auth__AllowRegistration` = `true` under Environment.
 
 Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
 

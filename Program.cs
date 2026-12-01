@@ -1,10 +1,14 @@
 using CyPersonalWebsite.Api.Data;
+using CyPersonalWebsite.Api.Endpoints;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Websites allowed to call this API from the browser (list is in appsettings.json)
+// Websites allowed to call this API from the browser (list is in appsettings.json).
+// AllowCredentials lets them send the login cookie along with their requests.
 var allowedOrigins = builder.Configuration
     .GetSection("AllowedOrigins")
     .Get<string[]>() ?? [];
@@ -14,7 +18,8 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .AllowCredentials());
 });
 
 // The database connection string never lives in this repo. On your computer it
@@ -30,14 +35,82 @@ builder.Services.AddDbContext<AppDbContext>(options =>
            // Tables and columns in snake_case (created_at), like Laravel and most Postgres databases
            .UseSnakeCaseNamingConvention());
 
-// At most 30 pings a minute across all visitors, so nobody can flood the free
-// database. A bit like Laravel's throttle:30,1 middleware. Extra requests get 429.
+// Accounts, with ASP.NET Core Identity. Like Laravel's built-in auth, it hashes
+// passwords, checks password rules and locks an account after too many wrong passwords.
+builder.Services
+    .AddIdentity<AppUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+
+        // Long passwords rather than complicated ones
+        options.Password.RequiredLength = 10;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+
+        // 5 wrong passwords in a row lock the account for 5 minutes
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<AppDbContext>();
+
+// Signing in gives the browser a cookie, which it then sends with every request
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "cy_auth";
+    // JavaScript can't read it, so a malicious script can't steal it
+    options.Cookie.HttpOnly = true;
+    // Other websites' requests don't carry it, which protects against forged requests (CSRF)
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    // HTTPS only in production. On your computer the API runs on plain http://localhost.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    // Stay signed in for 30 days; using the site renews it
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
+
+    // This is an API, so answer 401 or 403 instead of redirecting to a login page
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
+});
+
+// The keys that protect the login cookie are kept in the database. Otherwise they'd
+// be lost each time Render restarts the free server, and everyone would be signed out.
+// (Laravel's APP_KEY plays the same role: change it and every session breaks.)
+builder.Services
+    .AddDataProtection()
+    .SetApplicationName("cy-personal-website-api")
+    .PersistKeysToDbContext<AppDbContext>();
+
+builder.Services.AddAuthorization();
+
+// Rate limits, a bit like Laravel's throttle middleware. Extra requests get 429.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // At most 30 pings a minute across all visitors, so nobody can flood the free database
     options.AddFixedWindowLimiter("pings", limiter =>
     {
         limiter.PermitLimit = 30;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+
+    // At most 10 sign-in or sign-up attempts a minute, to slow down password guessing
+    options.AddFixedWindowLimiter("auth", limiter =>
+    {
+        limiter.PermitLimit = 10;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
@@ -70,30 +143,16 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
+// Read the login cookie to find out who is calling, then check they're allowed in.
+// These come after UseCors, so even a 401 answer has the CORS headers the browser needs.
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapGet("/", () => "My API is running");
 
-app.MapGet("/api/hello", () => new
-{
-    message = "Hello from the .NET API on Render!",
-    serverTime = DateTime.UtcNow
-});
-
-// Saves a ping, then says how many there have been in total.
-// POST rather than GET because it changes data: GET requests should only read.
-app.MapPost("/api/pings", async (AppDbContext db) =>
-{
-    db.Pings.Add(new Ping { CreatedAt = DateTime.UtcNow });
-    await db.SaveChangesAsync();
-    var pingCount = await db.Pings.CountAsync();
-
-    return new
-    {
-        message = "Hello from the .NET API on Render!",
-        serverTime = DateTime.UtcNow,
-        pingCount
-    };
-}).RequireRateLimiting("pings");
+// The other endpoints live in the Endpoints folder, like routes files in Laravel
+app.MapPingEndpoints();
+app.MapAuthEndpoints();
 
 app.Run();

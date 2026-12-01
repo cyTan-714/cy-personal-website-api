@@ -9,3 +9,29 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/pings
 Accept: application/json
 
 ###
+
+# Sign up (works on your computer, where Auth:AllowRegistration is true)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "test-password-123", "displayName": "Test" }
+
+###
+
+# Sign in
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "test-password-123" }
+
+###
+
+# Who is signed in?
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# Sign out
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
+
+###

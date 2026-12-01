@@ -11,6 +11,10 @@
   <ItemGroup>
     <!-- snake_case names for tables and columns -->
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <!-- Keeps the keys that protect the login cookie in the database -->
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <!-- Accounts (ASP.NET Core Identity), stored with EF Core -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <!-- Needed by the dotnet ef tool (migrations); not shipped with the app -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
