@@ -114,6 +114,15 @@ builder.Services.AddRateLimiter(options =>
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
+
+    // At most 120 visitor events a minute in total: plenty for real visits,
+    // while a script can't fill the database
+    options.AddFixedWindowLimiter("events", limiter =>
+    {
+        limiter.PermitLimit = 120;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
 });
 
 builder.Services.AddOpenApi();
@@ -154,5 +163,6 @@ app.MapGet("/", () => "My API is running");
 // The other endpoints live in the Endpoints folder, like routes files in Laravel
 app.MapPingEndpoints();
 app.MapAuthEndpoints();
+app.MapStatsEndpoints();
 
 app.Run();

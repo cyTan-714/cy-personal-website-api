@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping button and user accounts, and it will grow into the backend for my exercise tracker.
+It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping button, user accounts and visitor stats, and it will grow into the backend for my exercise tracker.
 
 ## Tech stack
 
@@ -24,6 +24,12 @@ It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes |
 | POST | `/api/auth/logout` | Signs out |
 | GET | `/api/auth/me` | The signed-in user's email and display name, or 401 |
+| POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute |
+| GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers and clicks. Signed-in only |
+
+## Visitor stats
+
+The site sends an event for each page view and for a few clicks (resume download, email, GitHub and LinkedIn links, the Ping button). Each event keeps only its name, the page, the website the visit came from (on its first page) and the time. No IP addresses, no cookies and no browser details are stored, and bots and my own signed-in visits aren't counted. Days are counted in Malaysian time.
 
 ## Configuration
 
