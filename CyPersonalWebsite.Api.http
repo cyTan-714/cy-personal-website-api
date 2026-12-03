@@ -36,7 +36,37 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
 
 ###
 
+# Visitor stats for the last 7 days (sign in first, above)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
+
+###
+
 # Sign out
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
+
+###
+
+# Record a page view the way the site does: JSON sent as plain text.
+# Events from a signed-in browser aren't counted, so sign out first (above).
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
+Content-Type: text/plain
+
+{ "name": "page_view", "path": "/projects", "referrer": "www.linkedin.com", "landing": true }
+
+###
+
+# A click
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
+Content-Type: text/plain
+
+{ "name": "resume_download", "path": "/resume" }
+
+###
+
+# An unknown event is turned away with 400
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
+Content-Type: text/plain
+
+{ "name": "hacked", "path": "/" }
 
 ###

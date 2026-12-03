@@ -125,6 +125,49 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("pings", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.VisitEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Landing")
+                        .HasColumnType("boolean")
+                        .HasColumnName("landing");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("path");
+
+                    b.Property<string>("Referrer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("referrer");
+
+                    b.HasKey("Id")
+                        .HasName("pk_visit_events");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_visit_events_created_at");
+
+                    b.ToTable("visit_events", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
