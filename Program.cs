@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Endpoints;
 using Microsoft.AspNetCore.DataProtection;
@@ -125,6 +127,12 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
+// The tracker's fixed choices, like "barbell" or "summary", travel as words in the JSON
+// instead of numbers. allowIntegerValues: false turns away numbers like 7 that match no choice.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -164,5 +172,10 @@ app.MapGet("/", () => "My API is running");
 app.MapPingEndpoints();
 app.MapAuthEndpoints();
 app.MapStatsEndpoints();
+// The exercise tracker. Every one of these needs you signed in.
+app.MapExerciseEndpoints();
+app.MapWorkoutEndpoints();
+app.MapSessionEndpoints();
+app.MapSettingsEndpoints();
 
 app.Run();

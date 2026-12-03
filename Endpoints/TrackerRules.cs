@@ -1,0 +1,19 @@
+namespace CyPersonalWebsite.Api.Endpoints;
+
+// Checks the tracker endpoints share, like custom rules reused across Laravel form requests
+public static class TrackerRules
+{
+    public const string StepMessage = "Use a step from 0.25 to 50 kg, with up to 2 decimal places.";
+
+    // A weight step from 0.25 to 50 kg, with no more than 2 decimal places
+    public static bool IsValidStep(decimal step) =>
+        step is >= 0.25m and <= 50m && decimal.Round(step, 2) == step;
+
+    // "  Cable   crossover " becomes "Cable crossover"
+    public static string CleanName(string? name) =>
+        string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    // A blank note is saved as null
+    public static string? CleanNote(string? note) =>
+        string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+}

@@ -7,7 +7,8 @@ namespace CyPersonalWebsite.Api.Data;
 
 // The app's connection to the database. Each DbSet is a table you can query
 // with LINQ, a bit like Eloquent: db.Pings.CountAsync() is like Ping::count().
-// VisitEvents holds the visitor stats (see Endpoints/StatsEndpoints.cs).
+// VisitEvents holds the visitor stats (see Endpoints/StatsEndpoints.cs), and the
+// sets after it hold the exercise tracker (set up in ConfigureTracker, below).
 //
 // IdentityDbContext<AppUser> adds the account tables for us (users, roles,
 // logins and so on). IDataProtectionKeyContext adds a table for the keys that
@@ -18,6 +19,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Ping> Pings => Set<Ping>();
 
     public DbSet<VisitEvent> VisitEvents => Set<VisitEvent>();
+
+    public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<ExerciseStep> ExerciseSteps => Set<ExerciseStep>();
+    public DbSet<Workout> Workouts => Set<Workout>();
+    public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
+    public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
+    public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
+    public DbSet<SessionSet> SessionSets => Set<SessionSet>();
+    public DbSet<TrackerSettings> TrackerSettings => Set<TrackerSettings>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -47,5 +57,77 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<IdentityUserLogin<string>>().ToTable("asp_net_user_logins");
         builder.Entity<IdentityUserToken<string>>().ToTable("asp_net_user_tokens");
         builder.Entity<IdentityRoleClaim<string>>().ToTable("asp_net_role_claims");
+
+        ConfigureTracker(builder);
+    }
+
+    // The exercise tracker's tables. Every row belongs to a user, and deleting a user
+    // deletes their rows too: OnDelete(Cascade) is ->cascadeOnDelete() in a Laravel migration.
+    private static void ConfigureTracker(ModelBuilder builder)
+    {
+        builder.Entity<Exercise>(exercises =>
+        {
+            // Numbering starts at 1000, so the built-in list keeps 1 to 999 for itself
+            exercises.Property(e => e.Id).HasIdentityOptions(startValue: 1000);
+            // Enums are stored as words ("Barbell") rather than numbers, so rows read well in SQL
+            exercises.Property(e => e.Muscle).HasConversion<string>().HasMaxLength(20);
+            exercises.Property(e => e.Equipment).HasConversion<string>().HasMaxLength(20);
+            exercises.HasOne<AppUser>().WithMany().HasForeignKey(e => e.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            // No two exercises with the same name for the same owner. Postgres usually treats
+            // every NULL as different, so AreNullsDistinct(false) covers the built-in list too.
+            exercises.HasIndex(e => new { e.OwnerId, e.Name }).IsUnique().AreNullsDistinct(false);
+            exercises.HasData(StarterExercises.All);
+        });
+
+        builder.Entity<ExerciseStep>(steps =>
+        {
+            // The primary key is the pair (user_id, exercise_id): one step per user and exercise
+            steps.HasKey(s => new { s.UserId, s.ExerciseId });
+            steps.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            steps.HasOne<Exercise>().WithMany().HasForeignKey(s => s.ExerciseId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Workout>(workouts =>
+        {
+            workouts.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+            workouts.HasMany(w => w.Exercises).WithOne().HasForeignKey(we => we.WorkoutId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<WorkoutExercise>(items =>
+        {
+            items.HasOne(we => we.Exercise).WithMany().HasForeignKey(we => we.ExerciseId).OnDelete(DeleteBehavior.Cascade);
+            // Each exercise at most once per workout
+            items.HasIndex(we => new { we.WorkoutId, we.ExerciseId }).IsUnique();
+        });
+
+        builder.Entity<TrainingSession>(sessions =>
+        {
+            sessions.Property(s => s.Type).HasConversion<string>().HasMaxLength(20);
+            sessions.Property(s => s.Visibility).HasConversion<string>().HasMaxLength(20);
+            sessions.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            // Deleting a workout keeps its sessions; they just lose the link (->nullOnDelete())
+            sessions.HasOne<Workout>().WithMany().HasForeignKey(s => s.WorkoutId).OnDelete(DeleteBehavior.SetNull);
+            sessions.HasMany(s => s.Exercises).WithOne(se => se.Session).HasForeignKey(se => se.SessionId).OnDelete(DeleteBehavior.Cascade);
+            // The database itself refuses to save the same session twice (see ClientId)
+            sessions.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();
+            // Lists of sessions are always "yours, newest first"
+            sessions.HasIndex(s => new { s.UserId, s.StartedAt });
+        });
+
+        builder.Entity<SessionExercise>(items =>
+        {
+            // An exercise can't be deleted while your history uses it. NoAction rather than
+            // Restrict, so deleting a whole account (sessions and exercises together) still works.
+            items.HasOne(se => se.Exercise).WithMany().HasForeignKey(se => se.ExerciseId).OnDelete(DeleteBehavior.NoAction);
+            items.HasMany(se => se.Sets).WithOne(set => set.SessionExercise).HasForeignKey(set => set.SessionExerciseId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TrackerSettings>(settings =>
+        {
+            // One row per account, so the user id is the primary key
+            settings.HasKey(s => s.UserId);
+            settings.Property(s => s.DefaultVisibility).HasConversion<string>().HasMaxLength(20);
+            settings.HasOne<AppUser>().WithOne().HasForeignKey<TrackerSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

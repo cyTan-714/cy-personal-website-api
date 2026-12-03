@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping button, user accounts and visitor stats, and it will grow into the backend for my exercise tracker.
+It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker, starting with the gym.
 
 ## Tech stack
 
@@ -27,9 +27,44 @@ It runs at **https://api.tancheeyang.com**. Right now it handles the site's Ping
 | POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute |
 | GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers and clicks. Signed-in only |
 
+### Exercise tracker (signed-in only)
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps. The first visit to the tracker sets the account up |
+| PUT | `/api/settings` | Saves the settings |
+| GET | `/api/exercises` | The 80 built-in exercises plus your own, each with its weight step |
+| POST | `/api/exercises` | Adds an exercise of your own. 409, with the existing id, if the name is taken |
+| PUT | `/api/exercises/{id}` | Renames one of your own exercises, or changes its group or equipment |
+| PUT | `/api/exercises/{id}/step` | Gives an exercise its own weight step, or `null` for the default |
+| GET | `/api/workouts` | Your workouts in order, with their exercise names and when you last did each |
+| GET | `/api/workouts/{id}` | One workout with its exercises |
+| POST | `/api/workouts` | Creates a workout from a name and a list of exercise ids |
+| PUT | `/api/workouts/{id}` | Saves a workout's new name and exercises |
+| PUT | `/api/workouts/order` | Puts your workouts in a new order |
+| DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
+| GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
+| GET | `/api/sessions?before=&limit=20` | Your sessions, newest first, with their totals |
+| GET | `/api/sessions/{id}` | One session with its sets, volume and records |
+| POST | `/api/sessions` | Saves a session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
+| PUT | `/api/sessions/{id}/visibility` | Changes who can see a session |
+| DELETE | `/api/sessions/{id}` | Deletes a session |
+
 ## Visitor stats
 
 The site sends an event for each page view and for a few clicks (resume download, email, GitHub and LinkedIn links, the Ping button). Each event keeps only its name, the page, the website the visit came from (on its first page) and the time. No IP addresses, no cookies and no browser details are stored, and bots and my own signed-in visits aren't counted. Days are counted in Malaysian time.
+
+## Exercise tracker
+
+The gym part is in place. Bouldering, body weight and the public pages come next.
+
+- **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
+- **Workouts:** every account starts with its own Push, Pull and Leg day, made on its first visit (`Data/TrackerSetup.cs`).
+- **Two ways to log:** live, while you train (a timer runs and you tick sets off), or afterwards, by entering a past date and start time (and how long it took, if you remember), then the sets. The API saves both the same way; a session without an end time is shown without a length.
+- **Sessions:** the phone keeps a session until the server has saved it, and gives it a `clientId`, so a session sent twice is saved once.
+- **Weights:** a dumbbell weight is for one dumbbell, so it counts twice in the volume. Only ticked-off sets count towards volume and records.
+- **Records:** a set is a record when it beats your best from earlier sessions: heavier, or as heavy for more reps. The first time you do an exercise isn't a record.
+- **Weight steps:** what the + kg button adds. Set by equipment in the settings, or for one exercise.
 
 ## Configuration
 
