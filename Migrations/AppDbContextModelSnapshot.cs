@@ -106,6 +106,719 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("asp_net_users", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Equipment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("equipment");
+
+                    b.Property<string>("Muscle")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("muscle");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exercises");
+
+                    b.HasIndex("OwnerId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_exercises_owner_id_name");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "Name"), false);
+
+                    b.ToTable("exercises", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Chest",
+                            Name = "Bench press"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Chest",
+                            Name = "Incline bench press"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Chest",
+                            Name = "Decline bench press"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Chest",
+                            Name = "Dumbbell bench press"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Chest",
+                            Name = "Incline dumbbell press"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Chest",
+                            Name = "Dumbbell fly"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Chest",
+                            Name = "Cable fly"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Chest",
+                            Name = "Machine chest press"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Chest",
+                            Name = "Pec deck"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Chest",
+                            Name = "Push-up"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Chest",
+                            Name = "Dip"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Back",
+                            Name = "Deadlift"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Back",
+                            Name = "Pull-up"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Back",
+                            Name = "Chin-up"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Back",
+                            Name = "Lat pulldown"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Back",
+                            Name = "Close-grip lat pulldown"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Back",
+                            Name = "Barbell row"
+                        },
+                        new
+                        {
+                            Id = 18,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Back",
+                            Name = "Dumbbell row"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Back",
+                            Name = "Seated cable row"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Back",
+                            Name = "T-bar row"
+                        },
+                        new
+                        {
+                            Id = 21,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Back",
+                            Name = "Machine row"
+                        },
+                        new
+                        {
+                            Id = 22,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Back",
+                            Name = "Straight-arm pulldown"
+                        },
+                        new
+                        {
+                            Id = 23,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Back",
+                            Name = "Back extension"
+                        },
+                        new
+                        {
+                            Id = 24,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Back",
+                            Name = "Shrug"
+                        },
+                        new
+                        {
+                            Id = 25,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Legs",
+                            Name = "Squat"
+                        },
+                        new
+                        {
+                            Id = 26,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Legs",
+                            Name = "Front squat"
+                        },
+                        new
+                        {
+                            Id = 27,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Hack squat"
+                        },
+                        new
+                        {
+                            Id = 28,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Leg press"
+                        },
+                        new
+                        {
+                            Id = 29,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Legs",
+                            Name = "Romanian deadlift"
+                        },
+                        new
+                        {
+                            Id = 30,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Legs",
+                            Name = "Sumo deadlift"
+                        },
+                        new
+                        {
+                            Id = 31,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Legs",
+                            Name = "Bulgarian split squat"
+                        },
+                        new
+                        {
+                            Id = 32,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Legs",
+                            Name = "Walking lunge"
+                        },
+                        new
+                        {
+                            Id = 33,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Legs",
+                            Name = "Goblet squat"
+                        },
+                        new
+                        {
+                            Id = 34,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Legs",
+                            Name = "Step-up"
+                        },
+                        new
+                        {
+                            Id = 35,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Leg extension"
+                        },
+                        new
+                        {
+                            Id = 36,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Leg curl"
+                        },
+                        new
+                        {
+                            Id = 37,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Legs",
+                            Name = "Hip thrust"
+                        },
+                        new
+                        {
+                            Id = 38,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Calf raise"
+                        },
+                        new
+                        {
+                            Id = 39,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Seated calf raise"
+                        },
+                        new
+                        {
+                            Id = 40,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Hip abduction"
+                        },
+                        new
+                        {
+                            Id = 41,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Legs",
+                            Name = "Hip adduction"
+                        },
+                        new
+                        {
+                            Id = 42,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Shoulders",
+                            Name = "Overhead press"
+                        },
+                        new
+                        {
+                            Id = 43,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Shoulders",
+                            Name = "Seated dumbbell press"
+                        },
+                        new
+                        {
+                            Id = 44,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Shoulders",
+                            Name = "Arnold press"
+                        },
+                        new
+                        {
+                            Id = 45,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Shoulders",
+                            Name = "Machine shoulder press"
+                        },
+                        new
+                        {
+                            Id = 46,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Shoulders",
+                            Name = "Lateral raise"
+                        },
+                        new
+                        {
+                            Id = 47,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Shoulders",
+                            Name = "Cable lateral raise"
+                        },
+                        new
+                        {
+                            Id = 48,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Shoulders",
+                            Name = "Front raise"
+                        },
+                        new
+                        {
+                            Id = 49,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Shoulders",
+                            Name = "Rear delt fly"
+                        },
+                        new
+                        {
+                            Id = 50,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Shoulders",
+                            Name = "Reverse pec deck"
+                        },
+                        new
+                        {
+                            Id = 51,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Shoulders",
+                            Name = "Face pull"
+                        },
+                        new
+                        {
+                            Id = 52,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Shoulders",
+                            Name = "Upright row"
+                        },
+                        new
+                        {
+                            Id = 53,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Biceps",
+                            Name = "Barbell curl"
+                        },
+                        new
+                        {
+                            Id = 54,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Biceps",
+                            Name = "EZ-bar curl"
+                        },
+                        new
+                        {
+                            Id = 55,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Biceps",
+                            Name = "Dumbbell curl"
+                        },
+                        new
+                        {
+                            Id = 56,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Biceps",
+                            Name = "Hammer curl"
+                        },
+                        new
+                        {
+                            Id = 57,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Biceps",
+                            Name = "Incline dumbbell curl"
+                        },
+                        new
+                        {
+                            Id = 58,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Biceps",
+                            Name = "Preacher curl"
+                        },
+                        new
+                        {
+                            Id = 59,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Biceps",
+                            Name = "Cable curl"
+                        },
+                        new
+                        {
+                            Id = 60,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Biceps",
+                            Name = "Concentration curl"
+                        },
+                        new
+                        {
+                            Id = 61,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Triceps",
+                            Name = "Triceps pushdown"
+                        },
+                        new
+                        {
+                            Id = 62,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Triceps",
+                            Name = "Overhead triceps extension"
+                        },
+                        new
+                        {
+                            Id = 63,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Triceps",
+                            Name = "Skull crusher"
+                        },
+                        new
+                        {
+                            Id = 64,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Triceps",
+                            Name = "Close-grip bench press"
+                        },
+                        new
+                        {
+                            Id = 65,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Triceps",
+                            Name = "Triceps kickback"
+                        },
+                        new
+                        {
+                            Id = 66,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Triceps",
+                            Name = "Bench dip"
+                        },
+                        new
+                        {
+                            Id = 67,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Forearms",
+                            Name = "Wrist curl"
+                        },
+                        new
+                        {
+                            Id = 68,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Barbell",
+                            Muscle = "Forearms",
+                            Name = "Reverse curl"
+                        },
+                        new
+                        {
+                            Id = 69,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Hanging leg raise"
+                        },
+                        new
+                        {
+                            Id = 70,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Hanging knee raise"
+                        },
+                        new
+                        {
+                            Id = 71,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Core",
+                            Name = "Cable crunch"
+                        },
+                        new
+                        {
+                            Id = 72,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Crunch"
+                        },
+                        new
+                        {
+                            Id = 73,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Decline sit-up"
+                        },
+                        new
+                        {
+                            Id = 74,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Russian twist"
+                        },
+                        new
+                        {
+                            Id = 75,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Ab wheel rollout"
+                        },
+                        new
+                        {
+                            Id = 76,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Bodyweight",
+                            Muscle = "Core",
+                            Name = "Dead bug"
+                        },
+                        new
+                        {
+                            Id = 77,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Core",
+                            Name = "Pallof press"
+                        },
+                        new
+                        {
+                            Id = 78,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Cable",
+                            Muscle = "Core",
+                            Name = "Cable woodchop"
+                        },
+                        new
+                        {
+                            Id = 79,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Dumbbell",
+                            Muscle = "Core",
+                            Name = "Side bend"
+                        },
+                        new
+                        {
+                            Id = 80,
+                            CreatedAt = new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Equipment = "Machine",
+                            Muscle = "Core",
+                            Name = "Machine crunch"
+                        });
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.ExerciseStep", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("exercise_id");
+
+                    b.Property<decimal>("WeightStep")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("weight_step");
+
+                    b.HasKey("UserId", "ExerciseId")
+                        .HasName("pk_exercise_steps");
+
+                    b.HasIndex("ExerciseId")
+                        .HasDatabaseName("ix_exercise_steps_exercise_id");
+
+                    b.ToTable("exercise_steps", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Ping", b =>
                 {
                     b.Property<int>("Id")
@@ -123,6 +836,205 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasName("pk_pings");
 
                     b.ToTable("pings", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionExercise", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("exercise_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_exercises");
+
+                    b.HasIndex("ExerciseId")
+                        .HasDatabaseName("ix_session_exercises_exercise_id");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_session_exercises_session_id");
+
+                    b.ToTable("session_exercises", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("boolean")
+                        .HasColumnName("done");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Reps")
+                        .HasColumnType("integer")
+                        .HasColumnName("reps");
+
+                    b.Property<int>("SessionExerciseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_exercise_id");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("weight_kg");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_sets");
+
+                    b.HasIndex("SessionExerciseId")
+                        .HasDatabaseName("ix_session_sets_session_exercise_id");
+
+                    b.ToTable("session_sets", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrackerSettings", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<decimal>("BarbellStep")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("barbell_step");
+
+                    b.Property<string>("DefaultVisibility")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("default_visibility");
+
+                    b.Property<decimal>("DumbbellStep")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("dumbbell_step");
+
+                    b.Property<decimal>("MachineStep")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("machine_step");
+
+                    b.Property<int>("RestSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("rest_seconds");
+
+                    b.Property<bool>("RestTimerOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rest_timer_on");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_tracker_settings");
+
+                    b.ToTable("tracker_settings", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("visibility");
+
+                    b.Property<int?>("WorkoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("workout_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_sessions");
+
+                    b.HasIndex("WorkoutId")
+                        .HasDatabaseName("ix_training_sessions_workout_id");
+
+                    b.HasIndex("UserId", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_training_sessions_user_id_client_id");
+
+                    b.HasIndex("UserId", "StartedAt")
+                        .HasDatabaseName("ix_training_sessions_user_id_started_at");
+
+                    b.ToTable("training_sessions", (string)null);
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.VisitEvent", b =>
@@ -166,6 +1078,85 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasDatabaseName("ix_visit_events_created_at");
 
                     b.ToTable("visit_events", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsStarter")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_starter");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workouts");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_workouts_user_id");
+
+                    b.ToTable("workouts", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.WorkoutExercise", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("exercise_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int>("WorkoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("workout_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workout_exercises");
+
+                    b.HasIndex("ExerciseId")
+                        .HasDatabaseName("ix_workout_exercises_exercise_id");
+
+                    b.HasIndex("WorkoutId", "ExerciseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workout_exercises_workout_id_exercise_id");
+
+                    b.ToTable("workout_exercises", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -355,6 +1346,120 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("asp_net_user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_exercises_asp_net_users_owner_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.ExerciseStep", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.Exercise", null)
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exercise_steps_exercises_exercise_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exercise_steps_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionExercise", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_exercises_exercises_exercise_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", "Session")
+                        .WithMany("Exercises")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_exercises_training_sessions_session_id");
+
+                    b.Navigation("Exercise");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.SessionExercise", "SessionExercise")
+                        .WithMany("Sets")
+                        .HasForeignKey("SessionExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_sets_session_exercises_session_exercise_id");
+
+                    b.Navigation("SessionExercise");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrackerSettings", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("CyPersonalWebsite.Api.Data.TrackerSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tracker_settings_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_sessions_asp_net_users_user_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.Workout", null)
+                        .WithMany()
+                        .HasForeignKey("WorkoutId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_sessions_workouts_workout_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workouts_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.WorkoutExercise", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workout_exercises_exercises_exercise_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.Workout", null)
+                        .WithMany("Exercises")
+                        .HasForeignKey("WorkoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workout_exercises_workouts_workout_id");
+
+                    b.Navigation("Exercise");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -410,6 +1515,21 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionExercise", b =>
+                {
+                    b.Navigation("Sets");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
+                {
+                    b.Navigation("Exercises");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>
+                {
+                    b.Navigation("Exercises");
                 });
 #pragma warning restore 612, 618
         }

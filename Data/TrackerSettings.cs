@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace CyPersonalWebsite.Api.Data;
+
+// Your tracker settings: one row per account in "tracker_settings", keyed by your user id.
+// The values written here are the ones a new account starts with.
+public class TrackerSettings
+{
+    public string UserId { get; set; } = "";
+
+    // A countdown on screen after each set. No sound or alarm.
+    public bool RestTimerOn { get; set; } = true;
+    public int RestSeconds { get; set; } = 120;
+
+    // Who sees a new session, unless you pick something else when you finish it
+    public Visibility DefaultVisibility { get; set; } = Visibility.Summary;
+
+    // How much the + kg button adds, by equipment
+    [Precision(5, 2)]
+    public decimal BarbellStep { get; set; } = 2.5m;
+
+    [Precision(5, 2)]
+    public decimal DumbbellStep { get; set; } = 2m;
+
+    [Precision(5, 2)]
+    public decimal MachineStep { get; set; } = 5m;
+
+    // Always stored in UTC
+    public DateTime UpdatedAt { get; set; }
+
+    // The step for an exercise that has no step of its own. Cable exercises use the
+    // machine step; bodyweight and other exercises use the barbell step.
+    public decimal StepFor(Equipment equipment) => equipment switch
+    {
+        Equipment.Dumbbell => DumbbellStep,
+        Equipment.Machine or Equipment.Cable => MachineStep,
+        _ => BarbellStep,
+    };
+}

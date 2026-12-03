@@ -41,6 +41,184 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
 
 ###
 
+# ---------- Exercise tracker (sign in first, above) ----------
+
+# Your tracker settings. The first visit also sets up your account:
+# default settings, plus Push, Pull and Leg days.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+
+###
+
+# Change them: a 90-second rest, and 1.25 kg steps for dumbbells
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+Content-Type: application/json
+
+{ "restTimerOn": true, "restSeconds": 90, "defaultVisibility": "summary", "barbellStep": 2.5, "dumbbellStep": 1.25, "machineStep": 5 }
+
+###
+
+# The 80 built-in exercises, plus any of your own
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/exercises
+
+###
+
+# Add an exercise of your own. Send it twice: the second time is 409, with the first one's id.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/exercises
+Content-Type: application/json
+
+{ "name": "Cable crossover", "muscle": "chest", "equipment": "cable" }
+
+###
+
+# Give it its own weight step (your first exercise gets id 1000). null goes back to the default.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/exercises/1000/step
+Content-Type: application/json
+
+{ "weightStep": 2.5 }
+
+###
+
+# Your workouts: Push, Pull and Leg day to begin with
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+
+###
+
+# Create Chest + Biceps day: bench press (1), incline dumbbell press (5), cable fly (7),
+# barbell curl (53), hammer curl (56) and incline dumbbell curl (57)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+Content-Type: application/json
+
+{ "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57] }
+
+###
+
+# Move it to the top of your list (the ids come from GET /api/workouts)
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/order
+Content-Type: application/json
+
+{ "workoutIds": [4, 1, 2, 3] }
+
+###
+
+# Start a Push day. Nothing from last time yet, so every lastTime is empty.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/1/draft
+
+###
+
+# Add a past session: last Thursday's push day, entered afterwards (just the bench press, to keep
+# it short). There's no endedAt, as if you didn't remember how long it took: it's saved without a length.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000001",
+  "workoutId": 1,
+  "title": "Push day",
+  "startedAt": "2026-11-26T10:40:00Z",
+  "visibility": "summary",
+  "exercises": [
+    { "exerciseId": 1, "sets": [
+      { "weightKg": 57.5, "reps": 5, "done": true },
+      { "weightKg": 57.5, "reps": 5, "done": true },
+      { "weightKg": 57.5, "reps": 5, "done": true }
+    ] }
+  ]
+}
+
+###
+
+# The draft again: bench press now starts from last time (57.5 kg × 5, 5, 5), best 57.5 kg × 5
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/1/draft
+
+###
+
+# Today's push day, the one in the mockup. The bench press beats last week's best, so the
+# answer lists a record. volumeKg is 4743, because the dumbbell weights count twice.
+# Then send it a second time: 200 instead of 201, the same id, and nothing saved twice.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000002",
+  "workoutId": 1,
+  "title": "Push day",
+  "startedAt": "2026-12-03T02:40:00Z",
+  "endedAt": "2026-12-03T03:32:00Z",
+  "visibility": "summary",
+  "exercises": [
+    { "exerciseId": 1, "note": "Felt strong", "sets": [
+      { "weightKg": 60, "reps": 5, "done": true },
+      { "weightKg": 60, "reps": 5, "done": true },
+      { "weightKg": 60, "reps": 4, "done": true }
+    ] },
+    { "exerciseId": 5, "sets": [
+      { "weightKg": 22, "reps": 10, "done": true },
+      { "weightKg": 22, "reps": 10, "done": true },
+      { "weightKg": 22, "reps": 9, "done": true }
+    ] },
+    { "exerciseId": 42, "sets": [
+      { "weightKg": 35, "reps": 8, "done": true },
+      { "weightKg": 35, "reps": 8, "done": true },
+      { "weightKg": 35, "reps": 7, "done": true }
+    ] },
+    { "exerciseId": 46, "sets": [
+      { "weightKg": 8, "reps": 15, "done": true },
+      { "weightKg": 8, "reps": 15, "done": true },
+      { "weightKg": 8, "reps": 12, "done": true }
+    ] },
+    { "exerciseId": 61, "sets": [
+      { "weightKg": 25, "reps": 12, "done": true },
+      { "weightKg": 25, "reps": 12, "done": true },
+      { "weightKg": 25, "reps": 12, "done": true },
+      { "weightKg": 25, "reps": 10, "done": true }
+    ] }
+  ]
+}
+
+###
+
+# A done set with 0 reps is turned away: 400, pointing at exercises[0].sets[0].reps
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000003",
+  "title": "Push day",
+  "startedAt": "2026-12-03T02:40:00Z",
+  "endedAt": "2026-12-03T03:32:00Z",
+  "visibility": "summary",
+  "exercises": [
+    { "exerciseId": 1, "sets": [ { "weightKg": 60, "reps": 0, "done": true } ] }
+  ]
+}
+
+###
+
+# The draft for a session you're adding afterwards, say this morning's: filled in from the
+# sessions before midnight in Malaysia, so bench press starts from Thursday's 57.5 kg, not
+# today's 60 kg. (%2B is how a + sign is written in a URL.)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/1/draft?before=2026-12-03T00:00:00%2B08:00
+
+###
+
+# Your sessions, newest first, with their totals
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+
+###
+
+# Today's session with all its sets (id 2, if the tables started empty)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/2
+
+###
+
+# Show it in full on your public page
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/2/visibility
+Content-Type: application/json
+
+{ "visibility": "public" }
+
+###
+
 # Sign out
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 
@@ -70,3 +248,8 @@ Content-Type: text/plain
 { "name": "hacked", "path": "/" }
 
 ###
+
+###
+
+# Signed out (above), the tracker answers 401
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
