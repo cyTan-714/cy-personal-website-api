@@ -48,6 +48,8 @@ You can paste Neon's `postgresql://` URL as it is. `Data/DatabaseUrl.cs` convert
 
 Neon branches work like git branches for the database: `development` is a copy of `production`, so local testing never touches live data.
 
+Every table and column name is in snake_case, Identity's account tables included: `AppDbContext` renames them from Identity's own names (`AspNetUsers` becomes `asp_net_users`). So SQL in Neon's editor needs no quotes, e.g. `select email from asp_net_users;`
+
 Migrations run automatically when the app starts. After changing a model, create a new migration:
 
 ```bash
