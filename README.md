@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym, bouldering and body weight so far, with a dashboard.
+It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym, bouldering and body weight so far, with a dashboard and a public page.
 
 ## Tech stack
 
@@ -29,6 +29,8 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
 | GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
 | GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
+| GET | `/api/public/tracker` | My public tracker page, from shared sessions only: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. 404 until `Tracker:OwnerEmail` is set |
+| GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older shared sessions for the public page, newest first, with `hasMore` |
 
 ### Exercise tracker (signed-in only)
 
@@ -72,7 +74,7 @@ The site sends an event for each page view and for a few clicks (resume download
 
 ## Exercise tracker
 
-The gym, bouldering, body weight and the dashboard's numbers are in place. The public pages come next.
+The gym, bouldering, body weight, the dashboard and the public tracker page are in place. The public place page comes next.
 
 - **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
 - **Workouts:** every account starts with its own Push, Pull and Leg day, made on its first visit (`Data/TrackerSetup.cs`).
@@ -91,6 +93,7 @@ The gym, bouldering, body weight and the dashboard's numbers are in place. The p
 - **Body weight:** one weigh-in a day, from 20 to 300 kg to one decimal place. A goal is gain, lose or keep, with a target weight and an optional date. The tracker never suggests an amount: it only checks that your target fits the direction. A goal starts from your latest weigh-in; changing only its target or date keeps that start, while switching between gain, lose and keep starts again.
 - **Weekly target and streak:** how many sessions a week you're aiming for (3 to begin with), set in the settings. Your streak is the weeks in a row that reached it. This week joins the streak once it reaches the target, and doesn't break it before Sunday.
 - **Dashboard:** this week's sessions, volume and sends; the streak; body weight; every day with a session in the last 52 weeks, with its minutes (sessions added without a length are counted separately); sends per grade over the last 90 days; your latest personal records; and your recent sessions.
+- **Public tracker page:** shows one account to everyone: the one in `Tracker:OwnerEmail`. Private sessions are left out of everything on it, as if they didn't exist. Summary and public sessions both count towards its numbers: the sessions shared in the last 52 weeks, the streak, the activity grid, the personal records (the best bench press, squat and deadlift, and the hardest send) and the grade pyramid. In its feed, a public session shows its exercises and done sets, or its problems, with the records it set; a summary session shows only its date, time and totals. Notes and comments never appear on it. Its records are worked out from the shared sessions alone, so they never hint at what's in a private one. The feed pages by start time and id (`?before=` and `&beforeId=`), so sessions that started at the same moment are never skipped.
 - **Days:** the tracker and the visitor stats count days in Malaysian time (`Endpoints/MalaysiaTime.cs`), and weeks run Monday to Sunday.
 
 ## Configuration
@@ -98,6 +101,13 @@ The gym, bouldering, body weight and the dashboard's numbers are in place. The p
 `AllowedOrigins` in `appsettings.json` lists the websites that may call the API from a browser (CORS).
 
 `Auth:AllowRegistration` opens or closes sign-up. It's `false` in `appsettings.json`, so the live API never accepts sign-ups by accident, and `true` in `appsettings.Development.json` for testing on your computer. To open it on Render, add `Auth__AllowRegistration` = `true` under Environment.
+
+`Tracker:OwnerEmail` is the email of the account the public tracker page shows. Until it's set, `/api/public/tracker` answers 404. It's empty in `appsettings.json`, and `test@example.com` in `appsettings.Development.json`: the test account in `CyPersonalWebsite.Api.http`. To show your own account, set it to the email you sign in with:
+
+- **Render:** add `Tracker__OwnerEmail` under Environment
+- **Your computer:** `dotnet user-secrets set "Tracker:OwnerEmail" "<your email>"`. User secrets win over `appsettings.Development.json`.
+
+An email isn't a password, but it is half of a sign-in, so yours stays out of the repo too.
 
 Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
 

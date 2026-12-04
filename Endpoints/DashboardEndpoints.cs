@@ -92,7 +92,7 @@ public static class DashboardEndpoints
     private const int RecordCount = 10;
     private const int RecentCount = 5;
 
-    // The rows the dashboard adds up: your sessions, their done sets and their sends
+    // The rows the numbers are added up from: sessions, their done sets and their sends
     public sealed record SessionRow(int Id, DateTime StartedAt, DateTime? EndedAt);
 
     public sealed record SetRow(
@@ -108,6 +108,9 @@ public static class DashboardEndpoints
 
     public sealed record SendRow(int SessionId, DateTime StartedAt, GradeSystem System, string Grade, int Attempts, int Position);
 
+    // All three for some sessions, as LoadRowsAsync loads them
+    public sealed record HistoryRows(List<SessionRow> Sessions, List<SetRow> Sets, List<SendRow> Sends);
+
     public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/dashboard", async (ClaimsPrincipal user, AppDbContext db) =>
@@ -119,36 +122,9 @@ public static class DashboardEndpoints
             var target = Math.Clamp(settings.WeeklyTarget, 1, 14);
             var today = MalaysiaTime.Today();
 
-            // A personal log holds a few hundred sessions and a few thousand sets, so the database
-            // sends what the numbers need from your whole history in three small queries, and C#
-            // adds them up: like ->select([...])->get() and then collection methods in Laravel
-            var sessions = await db.TrainingSessions
-                .Where(s => s.UserId == userId)
-                .Select(s => new SessionRow(s.Id, s.StartedAt, s.EndedAt))
-                .ToListAsync();
-            var sets = await db.SessionSets
-                .Where(set => set.Done && set.SessionExercise.Session.UserId == userId)
-                .Select(set => new SetRow(
-                    set.SessionExercise.SessionId,
-                    set.SessionExercise.Session.StartedAt,
-                    set.SessionExercise.ExerciseId,
-                    set.SessionExercise.Exercise.Name,
-                    set.SessionExercise.Exercise.Equipment,
-                    set.SessionExercise.Position,
-                    set.Position,
-                    set.WeightKg,
-                    set.Reps))
-                .ToListAsync();
-            var sends = await db.SessionClimbs
-                .Where(c => c.Sent && c.Session.UserId == userId && c.Session.GradeSystem != null)
-                .Select(c => new SendRow(
-                    c.SessionId,
-                    c.Session.StartedAt,
-                    c.Session.GradeSystem!.Value,
-                    c.Grade,
-                    c.Attempts,
-                    c.Position))
-                .ToListAsync();
+            // What the numbers need from your whole history. The three lists come back in one record,
+            // and the brackets unpack it into three variables, like [$a, $b, $c] = ... in PHP.
+            var (sessions, sets, sends) = await LoadRowsAsync(db, db.TrainingSessions.Where(s => s.UserId == userId));
 
             var recentSessions = await SessionEndpoints.LoadFull(db)
                 .Where(s => s.UserId == userId)
@@ -169,6 +145,47 @@ public static class DashboardEndpoints
         }).RequireAuthorization();
 
         return app;
+    }
+
+    // Loads the rows the numbers are added up from, for some sessions: all of yours for the
+    // dashboard, the shared ones for the public page (see PublicTrackerEndpoints.cs). A personal log
+    // holds a few hundred sessions and a few thousand sets, so the database sends them in three small
+    // queries, and C# adds them up: like ->select([...])->get() and then collection methods in Laravel.
+    // The sets and sends only ever come from the sessions passed in. In SQL that's
+    // "session_id IN (SELECT id FROM training_sessions WHERE ...)", like
+    // ->whereIn('session_id', $sessions->select('id')) in Laravel.
+    internal static async Task<HistoryRows> LoadRowsAsync(AppDbContext db, IQueryable<TrainingSession> sessions)
+    {
+        var sessionIds = sessions.Select(s => s.Id);
+
+        var sessionRows = await sessions
+            .Select(s => new SessionRow(s.Id, s.StartedAt, s.EndedAt))
+            .ToListAsync();
+        var sets = await db.SessionSets
+            .Where(set => set.Done && sessionIds.Contains(set.SessionExercise.SessionId))
+            .Select(set => new SetRow(
+                set.SessionExercise.SessionId,
+                set.SessionExercise.Session.StartedAt,
+                set.SessionExercise.ExerciseId,
+                set.SessionExercise.Exercise.Name,
+                set.SessionExercise.Exercise.Equipment,
+                set.SessionExercise.Position,
+                set.Position,
+                set.WeightKg,
+                set.Reps))
+            .ToListAsync();
+        var sends = await db.SessionClimbs
+            .Where(c => c.Sent && c.Session.GradeSystem != null && sessionIds.Contains(c.SessionId))
+            .Select(c => new SendRow(
+                c.SessionId,
+                c.Session.StartedAt,
+                c.Session.GradeSystem!.Value,
+                c.Grade,
+                c.Attempts,
+                c.Position))
+            .ToListAsync();
+
+        return new HistoryRows(sessionRows, sets, sends);
     }
 
     private static WeekSummary ThisWeek(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends, DateOnly today, int target)
@@ -209,7 +226,7 @@ public static class DashboardEndpoints
 
     // The hardest of some sends, in the grade system with the most of them (if two have as many,
     // the one you climbed in last). Null when there are none.
-    private static GradeValue? HardestOf(List<SendRow> sends)
+    internal static GradeValue? HardestOf(List<SendRow> sends)
     {
         if (sends.Count == 0)
         {
@@ -228,7 +245,7 @@ public static class DashboardEndpoints
         return new GradeValue(system, hardest.Grade);
     }
 
-    private static StreakSummary Streak(List<SessionRow> sessions, DateOnly today, int target)
+    internal static StreakSummary Streak(List<SessionRow> sessions, DateOnly today, int target)
     {
         // How many sessions each week has, by the week's Monday
         var perWeek = sessions
@@ -262,7 +279,7 @@ public static class DashboardEndpoints
         return new StreakSummary(weeks, includesThisWeek, best);
     }
 
-    private static ActivitySummary Activity(List<SessionRow> sessions, DateOnly today)
+    internal static ActivitySummary Activity(List<SessionRow> sessions, DateOnly today)
     {
         // 52 weeks, ending with this one
         var from = MalaysiaTime.WeekOf(today).AddDays(-7 * 51);
@@ -287,7 +304,7 @@ public static class DashboardEndpoints
             ? (int)Math.Round((ended - session.StartedAt).TotalMinutes, MidpointRounding.AwayFromZero)
             : 0;
 
-    private static GradePyramid? Pyramid(List<SendRow> sends, DateOnly today)
+    internal static GradePyramid? Pyramid(List<SendRow> sends, DateOnly today)
     {
         var start = MalaysiaTime.StartOf(today.AddDays(1 - PyramidDays));
         var recentSends = sends.Where(s => s.StartedAt >= start).ToList();
@@ -327,12 +344,13 @@ public static class DashboardEndpoints
             hardestFlash);
     }
 
-    // Every personal record in your history, newest first. The same rules as a session's own page:
+    // Every personal record in the sessions given (all of yours on the dashboard, the shared ones on
+    // the public page), newest first. The same rules as a session's own page:
     // a gym session's best set of an exercise is a record when it beats your best from the sessions
     // before it, and a bouldering session's hardest send is one when it beats every send before it in
-    // the same grade system. Here they're worked out for all your sessions at once, going through
-    // them from the first and keeping your bests so far.
-    private static IEnumerable<PersonalRecord> Records(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends)
+    // the same grade system. Here they're worked out for all the sessions at once, going through
+    // them from the first and keeping the bests so far.
+    internal static IEnumerable<PersonalRecord> Records(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends)
     {
         var records = new List<PersonalRecord>();
         var setsBySession = sets.ToLookup(set => set.SessionId);
