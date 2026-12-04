@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym and bouldering so far.
+It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym, bouldering and body weight so far, with a dashboard.
 
 ## Tech stack
 
@@ -34,8 +34,9 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps. The first visit to the tracker sets the account up |
-| PUT | `/api/settings` | Saves the settings |
+| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions |
+| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target. The first visit to the tracker sets the account up |
+| PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is |
 | GET | `/api/exercises` | The 80 built-in exercises plus your own, each with its weight step |
 | POST | `/api/exercises` | Adds an exercise of your own. 409, with the existing id, if the name is taken |
 | PUT | `/api/exercises/{id}` | Renames one of your own exercises, or changes its group or equipment |
@@ -50,6 +51,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/sessions?before=&limit=20` | Your sessions, newest first, with their totals |
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
+| PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
 | PUT | `/api/sessions/{id}/visibility` | Changes who can see a session |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
 | POST | `/api/sessions/{id}/comments` | Adds a comment to one of your sessions |
@@ -58,6 +60,11 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | PUT | `/api/places/{id}` | Changes a place you added. The built-in places can't be changed |
 | PUT | `/api/places/{id}/review` | Rates a place: 1 to 5 stars and an optional text. One review per person and place, so this also edits it |
 | DELETE | `/api/places/{id}/review` | Deletes your review of a place |
+| GET | `/api/weight?days=84` | Your latest weigh-in and the one before it, your goal, and your weigh-ins for the chart, each with its 7-day average |
+| PUT | `/api/weight/{date}` | Logs your weight for a day, e.g. `/api/weight/2026-12-03`. One weigh-in a day, so sending another replaces it |
+| DELETE | `/api/weight/{date}` | Deletes a day's weigh-in |
+| PUT | `/api/weight/goal` | Sets or changes your goal: gain, lose or keep, a target weight and an optional date |
+| DELETE | `/api/weight/goal` | Removes your goal |
 
 ## Visitor stats
 
@@ -65,7 +72,7 @@ The site sends an event for each page view and for a few clicks (resume download
 
 ## Exercise tracker
 
-The gym and bouldering parts are in place. Body weight, the dashboard numbers and the public pages come next.
+The gym, bouldering, body weight and the dashboard's numbers are in place. The public pages come next.
 
 - **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
 - **Workouts:** every account starts with its own Push, Pull and Leg day, made on its first visit (`Data/TrackerSetup.cs`).
@@ -80,6 +87,11 @@ The gym and bouldering parts are in place. Body weight, the dashboard numbers an
 - **Bouldering records:** a session sets one when its hardest send is harder than every problem you sent in earlier sessions in the same grade system ("First 7 dots"). Your first session in a grade system isn't a record.
 - **Comments:** you can comment on your own sessions after saving them. Comments from other people come later.
 - **Reviews:** one per person and place, with 1 to 5 stars and an optional text. Reviews show the writer's display name, never their email.
+- **Editing sessions:** a saved session can be changed afterwards, its sets or climbs included. Records aren't stored but worked out each time, so they follow the change.
+- **Body weight:** one weigh-in a day, from 20 to 300 kg to one decimal place. A goal is gain, lose or keep, with a target weight and an optional date. The tracker never suggests an amount: it only checks that your target fits the direction. A goal starts from your latest weigh-in; changing only its target or date keeps that start, while switching between gain, lose and keep starts again.
+- **Weekly target and streak:** how many sessions a week you're aiming for (3 to begin with), set in the settings. Your streak is the weeks in a row that reached it. This week joins the streak once it reaches the target, and doesn't break it before Sunday.
+- **Dashboard:** this week's sessions, volume and sends; the streak; body weight; every day with a session in the last 52 weeks, with its minutes (sessions added without a length are counted separately); sends per grade over the last 90 days; your latest personal records; and your recent sessions.
+- **Days:** the tracker and the visitor stats count days in Malaysian time (`Endpoints/MalaysiaTime.cs`), and weeks run Monday to Sunday.
 
 ## Configuration
 

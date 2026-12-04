@@ -1,9 +1,17 @@
+using CyPersonalWebsite.Api.Data;
+
 namespace CyPersonalWebsite.Api.Endpoints;
 
-// Checks the tracker endpoints share, like custom rules reused across Laravel form requests
+// Checks and small sums the tracker endpoints share, like custom rules reused across Laravel
+// form requests
 public static class TrackerRules
 {
     public const string StepMessage = "Use a step from 0.25 to 50 kg, with up to 2 decimal places.";
+
+    // A set's volume: weight × reps. A dumbbell weight is for one dumbbell, so it counts twice,
+    // one in each hand.
+    public static decimal Volume(decimal weightKg, int reps, Equipment equipment) =>
+        weightKg * reps * (equipment == Equipment.Dumbbell ? 2 : 1);
 
     // A weight step from 0.25 to 50 kg, with no more than 2 decimal places
     public static bool IsValidStep(decimal step) =>
