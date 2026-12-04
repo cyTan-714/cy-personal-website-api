@@ -9,8 +9,9 @@ namespace CyPersonalWebsite.Api.Endpoints;
 public record RegisterRequest(string Email, string Password, string? DisplayName);
 public record LoginRequest(string Email, string Password);
 
-// What the API sends back about a user. Never the password hash.
-public record UserResponse(string Email, string? DisplayName);
+// What the API sends back about a user. Never the password hash. IsOwner says the account has the
+// Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats.
+public record UserResponse(string Email, string? DisplayName, bool IsOwner);
 
 public static class AuthEndpoints
 {
@@ -48,7 +49,8 @@ public static class AuthEndpoints
                 return Results.ValidationProblem(ToErrors(result));
             }
 
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName));
+            // A new account isn't the owner yet: the role is given when the API starts
+            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, IsOwner: false));
         }).RequireRateLimiting("auth");
 
         // Sign in. If it works, the answer carries the login cookie for the browser to keep.
@@ -88,9 +90,11 @@ public static class AuthEndpoints
         auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users) =>
         {
             var user = await users.GetUserAsync(principal);
+            // IsOwner comes from the login cookie, where the Owner policy looks too, so the site never
+            // shows the stats link to someone the API would turn away
             return user is null
                 ? Results.Unauthorized()
-                : Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName));
+                : Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, principal.IsInRole(SiteOwner.Role)));
         }).RequireAuthorization();
 
         return app;

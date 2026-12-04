@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Endpoints;
+using CyPersonalWebsite.Api.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -94,7 +95,11 @@ builder.Services
     .SetApplicationName("cy-personal-website-api")
     .PersistKeysToDbContext<AppDbContext>();
 
-builder.Services.AddAuthorization();
+// The "Owner" policy lets only the site's owner in: the account with the Owner role (see
+// Data/SiteOwner.cs). An endpoint asks for it with RequireAuthorization(SiteOwner.Policy), a bit
+// like a Laravel gate used as middleware, ->middleware('can:owner').
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(SiteOwner.Policy, policy => policy.RequireRole(SiteOwner.Role)));
 
 // Rate limits, a bit like Laravel's throttle middleware. Extra requests get 429.
 builder.Services.AddRateLimiter(options =>
@@ -133,6 +138,9 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 
+// Clears visitors' shortened IP addresses after 60 days (see Services/VisitorIpCleanup.cs)
+builder.Services.AddHostedService<VisitorIpCleanup>();
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -147,11 +155,13 @@ if (connectionString is null)
 }
 
 // Apply any new migrations when the app starts, like running
-// `php artisan migrate --force` in a deploy script
+// `php artisan migrate --force` in a deploy script. Then give the Owner role to the account in
+// Site:OwnerEmail, and take it from anyone else (see Data/SiteOwner.cs).
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+    await SiteOwner.SyncRoleAsync(scope.ServiceProvider, app.Configuration);
 }
 
 if (app.Environment.IsDevelopment())
@@ -182,8 +192,8 @@ app.MapDashboardEndpoints();
 // Bouldering places, their reviews and the grade systems. Anyone can read these;
 // adding a place or writing a review needs you signed in.
 app.MapPlaceEndpoints();
-// The public tracker page. Anyone can read it: it shows the account in the Tracker:OwnerEmail
-// setting, and only the sessions that account has shared.
+// The public tracker page. Anyone can read it: it shows the site owner's log (Site:OwnerEmail),
+// and only the sessions the owner has shared.
 app.MapPublicTrackerEndpoints();
 
 app.Run();

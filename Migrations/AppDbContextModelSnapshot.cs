@@ -1392,6 +1392,11 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("referrer");
 
+                    b.Property<string>("ShortenedIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("shortened_ip");
+
                     b.HasKey("Id")
                         .HasName("pk_visit_events");
 

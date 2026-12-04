@@ -9,7 +9,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // What the site sends for each event. Landing is true for the first page view of a visit.
 public record EventRequest(string Name, string Path, string? Referrer, bool Landing);
 
-// What GET /api/stats sends back, ready for the charts on the site's stats page
+// What GET /api/stats sends back, ready for the charts on the site's stats page. RecentVisits is
+// the latest visits in those days, newest first.
 public record StatsResponse(
     int Days,
     DateOnly From,
@@ -19,15 +20,20 @@ public record StatsResponse(
     List<DayCount> Daily,
     List<PageCount> TopPages,
     List<SiteCount> Referrers,
-    List<EventCount> Clicks);
+    List<EventCount> Clicks,
+    List<RecentVisit> RecentVisits);
 
 public record DayCount(DateOnly Date, int Visits, int PageViews);
 public record PageCount(string Path, int Views);
 public record SiteCount(string Site, int Visits);
 public record EventCount(string Name, int Count);
 
+// One visit: when it started, its first page, the website it came from and the visitor's shortened
+// IP address (see VisitorIp.cs), which is null once the visit is over 60 days old
+public record RecentVisit(DateTime At, string Path, string? Referrer, string? ShortenedIp);
+
 // Visitor stats. The site reports page views and a few clicks to POST /api/events,
-// and only you can read the totals, from GET /api/stats.
+// and only the site's owner (you) can read them, from GET /api/stats.
 // "partial" lets .NET write the code for the [GeneratedRegex] patterns at the bottom.
 public static partial class StatsEndpoints
 {
@@ -48,6 +54,9 @@ public static partial class StatsEndpoints
     // They aren't people, so their visits don't count.
     private static readonly string[] BotWords =
         ["bot", "crawl", "spider", "slurp", "headless", "lighthouse", "preview", "facebookexternalhit"];
+
+    // How many of the latest visits the stats page lists
+    private const int RecentVisitCount = 20;
 
     public static IEndpointRouteBuilder MapStatsEndpoints(this IEndpointRouteBuilder app)
     {
@@ -90,11 +99,12 @@ public static partial class StatsEndpoints
                 });
             }
 
-            // Your own visits (the login cookie came along) and bots aren't counted.
-            // They still get the usual answer, so nothing looks different from outside.
+            // Bots and your own visits (the login cookie came along, with the Owner role) aren't
+            // counted. They still get the usual answer, so nothing looks different from outside.
+            // Everyone else's visits count, signed in or not.
             var userAgent = request.Headers.UserAgent.ToString().ToLowerInvariant();
             var isBot = userAgent.Length == 0 || BotWords.Any(word => userAgent.Contains(word));
-            if (isBot || user.Identity?.IsAuthenticated == true)
+            if (isBot || user.IsInRole(SiteOwner.Role))
             {
                 return Results.NoContent();
             }
@@ -107,6 +117,8 @@ public static partial class StatsEndpoints
                 // Where a visit came from is only known on its first page
                 Referrer = landing ? NormalizeSite(input.Referrer) : null,
                 Landing = landing,
+                // Shortened before it's saved: the full address is never stored (see VisitorIp.cs)
+                ShortenedIp = VisitorIp.Shorten(VisitorIp.Of(request.HttpContext)),
                 CreatedAt = DateTime.UtcNow,
             });
             await db.SaveChangesAsync();
@@ -114,8 +126,9 @@ public static partial class StatsEndpoints
             return Results.NoContent();
         }).RequireRateLimiting("events");
 
-        // The totals for the stats page, for the last `days` days (30 if not given).
-        // RequireAuthorization(): without your login cookie the answer is 401.
+        // The totals for the stats page, for the last `days` days (30 if not given). Only the
+        // site's owner may read them: signed out the answer is 401, and signed in as anyone else
+        // it's 403 (the "Owner" policy, see Program.cs and Data/SiteOwner.cs).
         app.MapGet("/api/stats", async (AppDbContext db, int? days) =>
         {
             var dayCount = Math.Clamp(days ?? 30, 1, 365);
@@ -174,6 +187,16 @@ public static partial class StatsEndpoints
                 .OrderByDescending(row => row.Count)
                 .ToListAsync();
 
+            // The latest visits, newest first: each one's first page, the website it came from and
+            // the visitor's shortened IP address
+            var recentVisits = await pageViews
+                .Where(e => e.Landing)
+                .OrderByDescending(e => e.CreatedAt)
+                .ThenByDescending(e => e.Id)
+                .Take(RecentVisitCount)
+                .Select(e => new RecentVisit(e.CreatedAt, e.Path, e.Referrer, e.ShortenedIp))
+                .ToListAsync();
+
             return Results.Ok(new StatsResponse(
                 Days: dayCount,
                 From: firstDay,
@@ -183,8 +206,9 @@ public static partial class StatsEndpoints
                 Daily: daily,
                 TopPages: topPages.Select(row => new PageCount(row.Path, row.Views)).ToList(),
                 Referrers: referrers.Select(row => new SiteCount(row.Site, row.Visits)).ToList(),
-                Clicks: clicks.Select(row => new EventCount(row.Name, row.Count)).ToList()));
-        }).RequireAuthorization();
+                Clicks: clicks.Select(row => new EventCount(row.Name, row.Count)).ToList(),
+                RecentVisits: recentVisits));
+        }).RequireAuthorization(SiteOwner.Policy);
 
         return app;
     }

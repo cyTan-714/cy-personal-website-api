@@ -23,13 +23,13 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`) |
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes |
 | POST | `/api/auth/logout` | Signs out |
-| GET | `/api/auth/me` | The signed-in user's email and display name, or 401 |
-| POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute |
-| GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers and clicks. Signed-in only |
+| GET | `/api/auth/me` | The signed-in user's email, display name and `isOwner` (whether they're the site's owner), or 401 |
+| POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute. Bots and the owner's own visits aren't counted |
+| GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers, clicks and the latest visits with their shortened IP addresses. Owner only: 401 signed out, 403 for any other account |
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
 | GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
 | GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
-| GET | `/api/public/tracker` | My public tracker page, from shared sessions only: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. 404 until `Tracker:OwnerEmail` is set |
+| GET | `/api/public/tracker` | My public tracker page, from shared sessions only: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. 404 until `Site:OwnerEmail` is set |
 | GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older shared sessions for the public page, newest first, with `hasMore` |
 
 ### Exercise tracker (signed-in only)
@@ -70,7 +70,9 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 ## Visitor stats
 
-The site sends an event for each page view and for a few clicks (resume download, email, GitHub and LinkedIn links, the Ping button). Each event keeps only its name, the page, the website the visit came from (on its first page) and the time. No IP addresses, no cookies and no browser details are stored, and bots and my own signed-in visits aren't counted. Days are counted in Malaysian time.
+The site sends an event for each page view and for a few clicks (resume download, email, GitHub and LinkedIn links, the Ping button). Each event keeps its name, the page, the website the visit came from (on its first page), the time and a shortened IP address. The last part of an IPv4 address is set to 0, so 203.0.113.57 is kept as 203.0.113.0, and an IPv6 address keeps only its first three groups. That shows roughly where visits come from, without pointing at one person. The full address is never stored, and the shortened one is cleared after 60 days (`Services/VisitorIpCleanup.cs`), while the visit itself stays for the counts. No cookies and no browser details are stored. Bots and the owner's own visits aren't counted; everyone else's are, signed in or not. Only the owner can read the stats. Days are counted in Malaysian time.
+
+On Render, every request comes through Cloudflare, so the visitor's address is read from the `True-Client-IP` header that Cloudflare adds, or else `CF-Connecting-IP` (`Endpoints/VisitorIp.cs`). `X-Forwarded-For` isn't used: Render's proxy only adds to it, so a visitor could fake it.
 
 ## Exercise tracker
 
@@ -93,7 +95,7 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 - **Body weight:** one weigh-in a day, from 20 to 300 kg to one decimal place. A goal is gain, lose or keep, with a target weight and an optional date. The tracker never suggests an amount: it only checks that your target fits the direction. A goal starts from your latest weigh-in; changing only its target or date keeps that start, while switching between gain, lose and keep starts again.
 - **Weekly target and streak:** how many sessions a week you're aiming for (3 to begin with), set in the settings. Your streak is the weeks in a row that reached it. This week joins the streak once it reaches the target, and doesn't break it before Sunday.
 - **Dashboard:** this week's sessions, volume and sends; the streak; body weight; every day with a session in the last 52 weeks, with its minutes (sessions added without a length are counted separately); sends per grade over the last 90 days; your latest personal records; and your recent sessions.
-- **Public tracker page:** shows one account to everyone: the one in `Tracker:OwnerEmail`. Private sessions are left out of everything on it, as if they didn't exist. Summary and public sessions both count towards its numbers: the sessions shared in the last 52 weeks, the streak, the activity grid, the personal records (the best bench press, squat and deadlift, and the hardest send) and the grade pyramid. In its feed, a public session shows its exercises and done sets, or its problems, with the records it set; a summary session shows only its date, time and totals. Notes and comments never appear on it. Its records are worked out from the shared sessions alone, so they never hint at what's in a private one. The feed pages by start time and id (`?before=` and `&beforeId=`), so sessions that started at the same moment are never skipped.
+- **Public tracker page:** shows the site owner's log to everyone: the account in `Site:OwnerEmail`. Private sessions are left out of everything on it, as if they didn't exist. Summary and public sessions both count towards its numbers: the sessions shared in the last 52 weeks, the streak, the activity grid, the personal records (the best bench press, squat and deadlift, and the hardest send) and the grade pyramid. In its feed, a public session shows its exercises and done sets, or its problems, with the records it set; a summary session shows only its date, time and totals. Notes and comments never appear on it. Its records are worked out from the shared sessions alone, so they never hint at what's in a private one. The feed pages by start time and id (`?before=` and `&beforeId=`), so sessions that started at the same moment are never skipped.
 - **Days:** the tracker and the visitor stats count days in Malaysian time (`Endpoints/MalaysiaTime.cs`), and weeks run Monday to Sunday.
 
 ## Configuration
@@ -102,12 +104,12 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 
 `Auth:AllowRegistration` opens or closes sign-up. It's `false` in `appsettings.json`, so the live API never accepts sign-ups by accident, and `true` in `appsettings.Development.json` for testing on your computer. To open it on Render, add `Auth__AllowRegistration` = `true` under Environment.
 
-`Tracker:OwnerEmail` is the email of the account the public tracker page shows. Until it's set, `/api/public/tracker` answers 404. It's empty in `appsettings.json`, and `test@example.com` in `appsettings.Development.json`: the test account in `CyPersonalWebsite.Api.http`. To show your own account, set it to the email you sign in with:
+`Site:OwnerEmail` is the email of the site's owner: you. Each time the API starts, that account gets the Owner role, and any other account that had it loses it (`Data/SiteOwner.cs`). Only the owner can read the visitor stats, and the public tracker page shows the owner's log. Until it's set, nobody is the owner and `/api/public/tracker` answers 404. It's empty in `appsettings.json`, and `test@example.com` in `appsettings.Development.json`: the test account in `CyPersonalWebsite.Api.http`. Set it to the email you sign in with:
 
-- **Render:** add `Tracker__OwnerEmail` under Environment
-- **Your computer:** `dotnet user-secrets set "Tracker:OwnerEmail" "<your email>"`. User secrets win over `appsettings.Development.json`.
+- **Render:** add `Site__OwnerEmail` under Environment
+- **Your computer:** `dotnet user-secrets set "Site:OwnerEmail" "<your email>"`. User secrets win over `appsettings.Development.json`.
 
-An email isn't a password, but it is half of a sign-in, so yours stays out of the repo too.
+The role travels in the login cookie, so after it's first given, sign out and back in once. An account created after the API started gets the role at the next start. An email isn't a password, but it is half of a sign-in, so yours stays out of the repo too.
 
 Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
 
