@@ -838,6 +838,265 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("pings", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Place", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<string>("AddedById")
+                        .HasColumnType("text")
+                        .HasColumnName("added_by_id");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("area");
+
+                    b.Property<string>("Branch")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("branch");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GradeSystem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("grade_system");
+
+                    b.Property<string>("MapUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("map_url");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("slug");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("website");
+
+                    b.HasKey("Id")
+                        .HasName("pk_places");
+
+                    b.HasIndex("AddedById")
+                        .HasDatabaseName("ix_places_added_by_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_places_slug");
+
+                    b.HasIndex("Name", "Branch")
+                        .IsUnique()
+                        .HasDatabaseName("ix_places_name_branch");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Name", "Branch"), false);
+
+                    b.ToTable("places", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Area = "Petaling Jaya",
+                            Branch = "Jaya One",
+                            CreatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            GradeSystem = "BumpDots",
+                            MapUrl = "https://www.google.com/maps/search/?api=1&query=BUMP%20Bouldering%20Jaya%20One",
+                            Name = "BUMP Bouldering",
+                            Slug = "bump-jaya-one",
+                            UpdatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Website = "https://www.bumpbouldering.com/jaya-one"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Area = "Kuala Lumpur",
+                            Branch = "Pavilion Bukit Jalil",
+                            CreatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            GradeSystem = "BumpDots",
+                            MapUrl = "https://www.google.com/maps/search/?api=1&query=BUMP%20Bouldering%20Pavilion%20Bukit%20Jalil",
+                            Name = "BUMP Bouldering",
+                            Slug = "bump-pavilion-bukit-jalil",
+                            UpdatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Website = "https://www.bumpbouldering.com/pavilion-bukit-jalil"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Area = "Bandar Sunway",
+                            Branch = "Sunway Square",
+                            CreatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            GradeSystem = "BumpDots",
+                            MapUrl = "https://www.google.com/maps/search/?api=1&query=BUMP%20Bouldering%20Sunway%20Square",
+                            Name = "BUMP Bouldering",
+                            Slug = "bump-sunway-square",
+                            UpdatedAt = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Website = "https://www.bumpbouldering.com/"
+                        });
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.PlaceReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("PlaceId")
+                        .HasColumnType("integer")
+                        .HasColumnName("place_id");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("integer")
+                        .HasColumnName("stars");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_place_reviews");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_place_reviews_user_id");
+
+                    b.HasIndex("PlaceId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_place_reviews_place_id_user_id");
+
+                    b.ToTable("place_reviews", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionClimb", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("grade");
+
+                    b.Property<string>("HoldColour")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("hold_colour");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<bool>("Sent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sent");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_climbs");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_session_climbs_session_id");
+
+                    b.ToTable("session_climbs", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_comments");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_session_comments_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_session_comments_user_id");
+
+                    b.ToTable("session_comments", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionExercise", b =>
                 {
                     b.Property<int>("Id")
@@ -981,10 +1240,19 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<string>("GradeSystem")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("grade_system");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("note");
+
+                    b.Property<int?>("PlaceId")
+                        .HasColumnType("integer")
+                        .HasColumnName("place_id");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1023,6 +1291,9 @@ namespace CyPersonalWebsite.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_training_sessions");
+
+                    b.HasIndex("PlaceId")
+                        .HasDatabaseName("ix_training_sessions_place_id");
 
                     b.HasIndex("WorkoutId")
                         .HasDatabaseName("ix_training_sessions_workout_id");
@@ -1372,6 +1643,65 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasConstraintName("fk_exercise_steps_asp_net_users_user_id");
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.Place", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_places_asp_net_users_added_by_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.PlaceReview", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.Place", "Place")
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_reviews_places_place_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_place_reviews_users_user_id");
+
+                    b.Navigation("Place");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionClimb", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", "Session")
+                        .WithMany("Climbs")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_climbs_training_sessions_session_id");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionComment", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", null)
+                        .WithMany("Comments")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_comments_training_sessions_session_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_comments_asp_net_users_user_id");
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionExercise", b =>
                 {
                     b.HasOne("CyPersonalWebsite.Api.Data.Exercise", "Exercise")
@@ -1417,6 +1747,12 @@ namespace CyPersonalWebsite.Api.Migrations
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
                 {
+                    b.HasOne("CyPersonalWebsite.Api.Data.Place", "Place")
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_training_sessions_places_place_id");
+
                     b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1429,6 +1765,8 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasForeignKey("WorkoutId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_training_sessions_workouts_workout_id");
+
+                    b.Navigation("Place");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>
@@ -1524,6 +1862,10 @@ namespace CyPersonalWebsite.Api.Migrations
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
                 {
+                    b.Navigation("Climbs");
+
+                    b.Navigation("Comments");
+
                     b.Navigation("Exercises");
                 });
 

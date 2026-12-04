@@ -8,7 +8,8 @@ namespace CyPersonalWebsite.Api.Data;
 // The app's connection to the database. Each DbSet is a table you can query
 // with LINQ, a bit like Eloquent: db.Pings.CountAsync() is like Ping::count().
 // VisitEvents holds the visitor stats (see Endpoints/StatsEndpoints.cs), and the
-// sets after it hold the exercise tracker (set up in ConfigureTracker, below).
+// sets after it hold the exercise tracker (set up in ConfigureTracker, below):
+// the gym, then bouldering and its places.
 //
 // IdentityDbContext<AppUser> adds the account tables for us (users, roles,
 // logins and so on). IDataProtectionKeyContext adds a table for the keys that
@@ -28,6 +29,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
     public DbSet<SessionSet> SessionSets => Set<SessionSet>();
     public DbSet<TrackerSettings> TrackerSettings => Set<TrackerSettings>();
+    public DbSet<SessionClimb> SessionClimbs => Set<SessionClimb>();
+    public DbSet<SessionComment> SessionComments => Set<SessionComment>();
+    public DbSet<Place> Places => Set<Place>();
+    public DbSet<PlaceReview> PlaceReviews => Set<PlaceReview>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -108,6 +113,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // Deleting a workout keeps its sessions; they just lose the link (->nullOnDelete())
             sessions.HasOne<Workout>().WithMany().HasForeignKey(s => s.WorkoutId).OnDelete(DeleteBehavior.SetNull);
             sessions.HasMany(s => s.Exercises).WithOne(se => se.Session).HasForeignKey(se => se.SessionId).OnDelete(DeleteBehavior.Cascade);
+            sessions.HasMany(s => s.Climbs).WithOne(c => c.Session).HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
+            sessions.HasMany(s => s.Comments).WithOne().HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
+            // A place can't be deleted while sessions point at it, so your history keeps its places
+            sessions.HasOne(s => s.Place).WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.NoAction);
+            sessions.Property(s => s.GradeSystem).HasConversion<string>().HasMaxLength(20);
             // The database itself refuses to save the same session twice (see ClientId)
             sessions.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();
             // Lists of sessions are always "yours, newest first"
@@ -128,6 +138,38 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             settings.HasKey(s => s.UserId);
             settings.Property(s => s.DefaultVisibility).HasConversion<string>().HasMaxLength(20);
             settings.HasOne<AppUser>().WithOne().HasForeignKey<TrackerSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SessionClimb>(climbs =>
+        {
+            climbs.Property(c => c.HoldColour).HasConversion<string>().HasMaxLength(20);
+        });
+
+        builder.Entity<SessionComment>(comments =>
+        {
+            comments.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Place>(places =>
+        {
+            // Numbering starts at 1000, so the built-in places keep 1 to 999 for themselves
+            places.Property(p => p.Id).HasIdentityOptions(startValue: 1000);
+            places.Property(p => p.GradeSystem).HasConversion<string>().HasMaxLength(20);
+            places.HasIndex(p => p.Slug).IsUnique();
+            // No two places with the same name and branch (a gym without branches counts too)
+            places.HasIndex(p => new { p.Name, p.Branch }).IsUnique().AreNullsDistinct(false);
+            // Places are shared, so deleting the account that added one keeps the place;
+            // it just loses the link (->nullOnDelete())
+            places.HasOne<AppUser>().WithMany().HasForeignKey(p => p.AddedById).OnDelete(DeleteBehavior.SetNull);
+            places.HasData(BuiltInPlaces.All);
+        });
+
+        builder.Entity<PlaceReview>(reviews =>
+        {
+            reviews.HasOne(r => r.Place).WithMany().HasForeignKey(r => r.PlaceId).OnDelete(DeleteBehavior.Cascade);
+            reviews.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+            // One review per person and place
+            reviews.HasIndex(r => new { r.PlaceId, r.UserId }).IsUnique();
         });
     }
 }

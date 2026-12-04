@@ -16,4 +16,11 @@ public static class TrackerRules
     // A blank note is saved as null
     public static string? CleanNote(string? note) =>
         string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+    // A link for a public page: a full http or https address of up to 300 characters. Anything
+    // else, such as javascript:..., is turned away, so a link on the site can never run a script.
+    public static bool IsWebLink(string link) =>
+        link.Length <= 300
+        && Uri.TryCreate(link, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 }

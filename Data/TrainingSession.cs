@@ -3,10 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Data;
 
-// The kind of session. Bouldering joins in Phase 2, runs and hikes later.
+// The kind of session. Runs and hikes join later.
 public enum SessionType
 {
+    // Exercises and sets, usually started from a workout
     Gym,
+    // Boulder problems at a place, each with its grade, attempts and whether you sent it
+    Bouldering,
 }
 
 // Who can see a session. Private comes first on purpose: it's the value an enum gets
@@ -17,12 +20,14 @@ public enum Visibility
     Private,
     // Your public page shows the date, time and totals
     Summary,
-    // Your public page shows every exercise and set
+    // Your public page shows every exercise and set, or every problem
     Public,
 }
 
-// One training session, such as Thursday's push day. One row in "training_sessions",
-// with its exercises in "session_exercises" and their sets in "session_sets".
+// One training session, such as Thursday's push day or Wednesday's bouldering. One row in
+// "training_sessions". A gym session has its exercises in "session_exercises" and their sets in
+// "session_sets"; a bouldering session has its problems in "session_climbs". Comments on either
+// kind are in "session_comments".
 public class TrainingSession
 {
     public int Id { get; set; }
@@ -55,10 +60,24 @@ public class TrainingSession
     [MaxLength(1000)]
     public string? Note { get; set; }
 
+    // Bouldering only: where it was. Null for gym sessions.
+    public int? PlaceId { get; set; }
+    public Place? Place { get; set; }
+
+    // Bouldering only: the grade system the problems are graded in. Usually the place's own,
+    // but you can pick another. Null for gym sessions.
+    public GradeSystem? GradeSystem { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    // Gym sessions
     public List<SessionExercise> Exercises { get; set; } = [];
+
+    // Bouldering sessions
+    public List<SessionClimb> Climbs { get; set; } = [];
+
+    public List<SessionComment> Comments { get; set; } = [];
 }
 
 // One exercise done in a session
@@ -101,4 +120,65 @@ public class SessionSet
 
     // Ticked off. Sets that weren't done don't count towards totals or records.
     public bool Done { get; set; }
+}
+
+// The colour of a problem's holds. Each grade comes in several colours, so the colour tells
+// problems of the same grade apart.
+public enum HoldColour
+{
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Purple,
+    Pink,
+    Black,
+    White,
+}
+
+// One boulder problem tried in a session: its grade, how many goes it took, and whether you sent
+// it (climbed it from start to top). A send on the first go is a flash.
+public class SessionClimb
+{
+    public int Id { get; set; }
+
+    public int SessionId { get; set; }
+    public TrainingSession Session { get; set; } = null!;
+
+    // Its place in the session, from 0, in the order you logged them
+    public int Position { get; set; }
+
+    // A grade from the session's grade system, such as "6" (dots), "V4" or "6A+" (see Grading.cs)
+    [MaxLength(10)]
+    public string Grade { get; set; } = "";
+
+    public int Attempts { get; set; }
+
+    public bool Sent { get; set; }
+
+    // Optional: you may not remember, or the holds may be a colour that isn't in the list
+    public HoldColour? HoldColour { get; set; }
+
+    // Beta, the crux, how it felt
+    [MaxLength(500)]
+    public string? Note { get; set; }
+}
+
+// A comment on a session, added after it's saved: how it felt the next day, what to try next time.
+// For now only the session's owner can comment on it. Comments from other people come later.
+public class SessionComment
+{
+    public int Id { get; set; }
+
+    public int SessionId { get; set; }
+
+    // Who wrote it
+    public string UserId { get; set; } = "";
+
+    [MaxLength(1000)]
+    public string Text { get; set; } = "";
+
+    // Always stored in UTC
+    public DateTime CreatedAt { get; set; }
 }

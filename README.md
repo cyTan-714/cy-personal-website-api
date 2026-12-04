@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker, starting with the gym.
+It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym and bouldering so far.
 
 ## Tech stack
 
@@ -26,6 +26,9 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/auth/me` | The signed-in user's email and display name, or 401 |
 | POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute |
 | GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers and clicks. Signed-in only |
+| GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
+| GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
+| GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
 
 ### Exercise tracker (signed-in only)
 
@@ -46,9 +49,15 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
 | GET | `/api/sessions?before=&limit=20` | Your sessions, newest first, with their totals |
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records |
-| POST | `/api/sessions` | Saves a session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
+| POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}/visibility` | Changes who can see a session |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
+| POST | `/api/sessions/{id}/comments` | Adds a comment to one of your sessions |
+| DELETE | `/api/sessions/{id}/comments/{commentId}` | Deletes one of your comments |
+| POST | `/api/places` | Adds a bouldering place. Places are public. 409, with the existing id, if the name and branch are taken |
+| PUT | `/api/places/{id}` | Changes a place you added. The built-in places can't be changed |
+| PUT | `/api/places/{id}/review` | Rates a place: 1 to 5 stars and an optional text. One review per person and place, so this also edits it |
+| DELETE | `/api/places/{id}/review` | Deletes your review of a place |
 
 ## Visitor stats
 
@@ -56,7 +65,7 @@ The site sends an event for each page view and for a few clicks (resume download
 
 ## Exercise tracker
 
-The gym part is in place. Bouldering, body weight and the public pages come next.
+The gym and bouldering parts are in place. Body weight, the dashboard numbers and the public pages come next.
 
 - **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
 - **Workouts:** every account starts with its own Push, Pull and Leg day, made on its first visit (`Data/TrackerSetup.cs`).
@@ -65,6 +74,12 @@ The gym part is in place. Bouldering, body weight and the public pages come next
 - **Weights:** a dumbbell weight is for one dumbbell, so it counts twice in the volume. Only ticked-off sets count towards volume and records.
 - **Records:** a set is a record when it beats your best from earlier sessions: heavier, or as heavy for more reps. The first time you do an exercise isn't a record.
 - **Weight steps:** what the + kg button adds. Set by equipment in the settings, or for one exercise.
+- **Places:** BUMP Bouldering's three branches (Jaya One, Pavilion Bukit Jalil and Sunway Square) are built in, in `Data/BuiltInPlaces.cs`, with ids 1 to 3. Places people add are numbered from 1000 and can be changed by whoever added them. Places are public: anyone can see their name, area, grading, links and reviews. Other gyms join the built-in list only once their details are confirmed.
+- **Grading:** BUMP dots (1 to 12, then Alien), the V-scale (VB to V17) and Font (3 to 9A), listed easiest first in `Data/Grading.cs`. The V and Font estimates for BUMP's dots come from Gear Loop; BUMP publishes no official conversion, so they're always labelled as estimates.
+- **Bouldering sessions:** saved through the same `POST /api/sessions` with `"type": "bouldering"`, a place and its problems: grade, attempts, sent or not yet, hold colour and a note. A send on the first go is a flash. The grades are in the place's own system unless the session picks another.
+- **Bouldering records:** a session sets one when its hardest send is harder than every problem you sent in earlier sessions in the same grade system ("First 7 dots"). Your first session in a grade system isn't a record.
+- **Comments:** you can comment on your own sessions after saving them. Comments from other people come later.
+- **Reviews:** one per person and place, with 1 to 5 stars and an optional text. Reviews show the writer's display name, never their email.
 
 ## Configuration
 
