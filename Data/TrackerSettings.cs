@@ -25,6 +25,10 @@ public class TrackerSettings
     [Precision(5, 2)]
     public decimal MachineStep { get; set; } = 5m;
 
+    // How many sessions a week you're aiming for, of any kind. The dashboard counts the weeks
+    // in a row that reach it: your streak.
+    public int WeeklyTarget { get; set; } = 3;
+
     // Always stored in UTC
     public DateTime UpdatedAt { get; set; }
 

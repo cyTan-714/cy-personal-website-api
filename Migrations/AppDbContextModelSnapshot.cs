@@ -106,6 +106,50 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("asp_net_users", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.BodyGoal", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("direction");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<decimal>("StartKg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("start_kg");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date")
+                        .HasColumnName("target_date");
+
+                    b.Property<decimal>("TargetKg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("target_kg");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_body_goals");
+
+                    b.ToTable("body_goals", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -1213,6 +1257,12 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int>("WeeklyTarget")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3)
+                        .HasColumnName("weekly_target");
+
                     b.HasKey("UserId")
                         .HasName("pk_tracker_settings");
 
@@ -1349,6 +1399,47 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasDatabaseName("ix_visit_events_created_at");
 
                     b.ToTable("visit_events", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.WeighIn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("weight_kg");
+
+                    b.HasKey("Id")
+                        .HasName("pk_weigh_ins");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_weigh_ins_user_id_date");
+
+                    b.ToTable("weigh_ins", (string)null);
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>
@@ -1617,6 +1708,16 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("asp_net_user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.BodyGoal", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("CyPersonalWebsite.Api.Data.BodyGoal", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_body_goals_asp_net_users_user_id");
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
                 {
                     b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
@@ -1767,6 +1868,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasConstraintName("fk_training_sessions_workouts_workout_id");
 
                     b.Navigation("Place");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.WeighIn", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_weigh_ins_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>

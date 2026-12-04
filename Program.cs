@@ -177,6 +177,8 @@ app.MapExerciseEndpoints();
 app.MapWorkoutEndpoints();
 app.MapSessionEndpoints();
 app.MapSettingsEndpoints();
+app.MapWeightEndpoints();
+app.MapDashboardEndpoints();
 // Bouldering places, their reviews and the grade systems. Anyone can read these;
 // adding a place or writing a review needs you signed in.
 app.MapPlaceEndpoints();

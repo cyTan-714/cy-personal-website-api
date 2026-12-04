@@ -64,6 +64,18 @@ public static class Grading
         return GradesOf(system).FirstOrDefault(g => string.Equals(g, wanted, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Gear Loop's rough V-scale and Font estimates for one of BUMP's dots, such as ("V5", "6C–6C+")
+    // for 7 dots. Null for the other systems, which have no estimates.
+    public static (string V, string Font)? EstimateOf(GradeSystem system, string grade)
+    {
+        var rank = Rank(system, grade);
+        if (system != GradeSystem.BumpDots || rank < 0)
+        {
+            return null;
+        }
+        return BumpEstimates[rank];
+    }
+
     // How hard a grade is within its system: 0 for the easiest, -1 for a grade it doesn't have
     public static int Rank(GradeSystem system, string grade)
     {

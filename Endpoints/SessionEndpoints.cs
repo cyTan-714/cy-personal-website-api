@@ -35,6 +35,19 @@ public record SessionSetRequest(decimal WeightKg, int Reps, bool Done);
 // it took, whether you sent it, and the colour of its holds (optional)
 public record SessionClimbRequest(string Grade, int Attempts, bool Sent, HoldColour? HoldColour, string? Note);
 
+// What the site sends to change a saved session: the same as saving it, without the clientId, the
+// workout and the type, which can't change. The exercises and sets, or the climbs, replace the old ones.
+public record EditSessionRequest(
+    string Title,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    Visibility Visibility,
+    string? Note,
+    List<SessionExerciseRequest>? Exercises,
+    int? PlaceId,
+    GradeSystem? GradeSystem,
+    List<SessionClimbRequest>? Climbs);
+
 public record VisibilityRequest(Visibility Visibility);
 
 // What the site sends to comment on one of your sessions
@@ -126,22 +139,7 @@ public static class SessionEndpoints
                 .Take(take)
                 .ToListAsync();
 
-            return Results.Ok(sessions.Select(s => new SessionListItem(
-                s.Id,
-                s.Type,
-                s.Title,
-                s.StartedAt,
-                s.EndedAt,
-                s.Visibility,
-                s.Exercises.Count,
-                SetsDone(s),
-                VolumeKg(s),
-                PlaceOf(s),
-                s.GradeSystem,
-                s.Climbs.Count,
-                Sends(s),
-                Flashes(s),
-                HardestSend(s))).ToList());
+            return Results.Ok(sessions.Select(ToListItem).ToList());
         });
 
         sessionRoutes.MapGet("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
@@ -181,40 +179,7 @@ public static class SessionEndpoints
                 && request.WorkoutId is int workoutId
                 && await db.Workouts.AnyAsync(w => w.Id == workoutId && w.UserId == userId);
 
-            // A gym session's exercises and sets, or a bouldering session's climbs
-            var exercises = new List<SessionExercise>();
-            if (isGym)
-            {
-                exercises = (request.Exercises ?? []).Select((exercise, position) => new SessionExercise
-                {
-                    ExerciseId = exercise.ExerciseId,
-                    Position = position,
-                    Note = TrackerRules.CleanNote(exercise.Note),
-                    Sets = exercise.Sets.Select((set, setPosition) => new SessionSet
-                    {
-                        Position = setPosition,
-                        WeightKg = set.WeightKg,
-                        Reps = set.Reps,
-                        Done = set.Done,
-                    }).ToList(),
-                }).ToList();
-            }
-
-            var climbs = new List<SessionClimb>();
-            if (gradeSystem is GradeSystem system)
-            {
-                climbs = (request.Climbs ?? []).Select((climb, position) => new SessionClimb
-                {
-                    Position = position,
-                    // Saved the way the grade list writes it, so "v4" is saved as "V4"
-                    Grade = Grading.Normalize(system, climb.Grade) ?? climb.Grade,
-                    Attempts = climb.Attempts,
-                    Sent = climb.Sent,
-                    HoldColour = climb.HoldColour,
-                    Note = TrackerRules.CleanNote(climb.Note),
-                }).ToList();
-            }
-
+            var (exercises, climbs) = BuildContent(request, gradeSystem);
             var now = DateTime.UtcNow;
             var session = new TrainingSession
             {
@@ -240,6 +205,63 @@ public static class SessionEndpoints
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/sessions/{session.Id}", await LoadResponseAsync(db, userId, session.Id));
+        });
+
+        // Change a saved session: its title, times, note and who can see it, and its exercises and
+        // sets, or its place and climbs. Records aren't stored but worked out each time a session is
+        // shown, so they follow the change by themselves.
+        sessionRoutes.MapPut("/{id:int}", async (int id, EditSessionRequest request, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            var session = await db.TrainingSessions.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
+            if (session is null)
+            {
+                return Results.NotFound();
+            }
+
+            // The same checks as a new session, with the parts that can't change taken from this one
+            var asSaved = new SaveSessionRequest(
+                session.ClientId,
+                session.WorkoutId,
+                request.Title,
+                request.StartedAt,
+                request.EndedAt,
+                request.Visibility,
+                request.Note,
+                request.Exercises,
+                session.Type,
+                request.PlaceId,
+                request.GradeSystem,
+                request.Climbs);
+            var (errors, gradeSystem) = await ValidateAsync(db, userId, asSaved);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var (exercises, climbs) = BuildContent(asSaved, gradeSystem);
+
+            // Out with the old exercises and sets, or climbs, and in with the new ones, all or nothing:
+            // like DB::transaction() around ->exercises()->delete() and ->createMany() in Laravel.
+            // Deleting an exercise from a session deletes its sets too (cascade, in the database).
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.SessionExercises.Where(se => se.SessionId == id).ExecuteDeleteAsync();
+            await db.SessionClimbs.Where(c => c.SessionId == id).ExecuteDeleteAsync();
+
+            session.Title = TrackerRules.CleanName(request.Title);
+            session.StartedAt = request.StartedAt.UtcDateTime;
+            session.EndedAt = request.EndedAt?.UtcDateTime;
+            session.Visibility = request.Visibility;
+            session.Note = TrackerRules.CleanNote(request.Note);
+            session.PlaceId = session.Type == SessionType.Bouldering ? request.PlaceId : null;
+            session.GradeSystem = gradeSystem;
+            session.UpdatedAt = DateTime.UtcNow;
+            session.Exercises.AddRange(exercises);
+            session.Climbs.AddRange(climbs);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return Results.Ok(await LoadResponseAsync(db, userId, id));
         });
 
         // Change who can see a session, e.g. { "visibility": "public" }
@@ -321,8 +343,8 @@ public static class SessionEndpoints
     // Sessions with everything a list needs: a gym session's exercises (each with its name and
     // equipment) and sets, a bouldering session's place and climbs. AsSingleQuery fetches it all
     // in one SQL query with JOINs; EF wants that choice spelled out when a query loads more than
-    // one list, and logs a warning otherwise.
-    private static IQueryable<TrainingSession> LoadFull(AppDbContext db) =>
+    // one list, and logs a warning otherwise. The dashboard uses it too, for its recent sessions.
+    internal static IQueryable<TrainingSession> LoadFull(AppDbContext db) =>
         db.TrainingSessions
             .AsNoTracking()
             .Include(s => s.Exercises).ThenInclude(se => se.Exercise)
@@ -330,6 +352,65 @@ public static class SessionEndpoints
             .Include(s => s.Place)
             .Include(s => s.Climbs)
             .AsSingleQuery();
+
+    // A session as a list shows it: its totals, without the sets or problems
+    internal static SessionListItem ToListItem(TrainingSession s) => new(
+        s.Id,
+        s.Type,
+        s.Title,
+        s.StartedAt,
+        s.EndedAt,
+        s.Visibility,
+        s.Exercises.Count,
+        SetsDone(s),
+        VolumeKg(s),
+        PlaceOf(s),
+        s.GradeSystem,
+        s.Climbs.Count,
+        Sends(s),
+        Flashes(s),
+        HardestSend(s));
+
+    // A gym session's exercises and sets, or a bouldering session's climbs, ready to save.
+    // For a new session and for a change to a saved one.
+    private static (List<SessionExercise> Exercises, List<SessionClimb> Climbs) BuildContent(
+        SaveSessionRequest request, GradeSystem? gradeSystem)
+    {
+        var exercises = new List<SessionExercise>();
+        if (request.Type == SessionType.Gym)
+        {
+            exercises = (request.Exercises ?? []).Select((exercise, position) => new SessionExercise
+            {
+                ExerciseId = exercise.ExerciseId,
+                Position = position,
+                Note = TrackerRules.CleanNote(exercise.Note),
+                Sets = exercise.Sets.Select((set, setPosition) => new SessionSet
+                {
+                    Position = setPosition,
+                    WeightKg = set.WeightKg,
+                    Reps = set.Reps,
+                    Done = set.Done,
+                }).ToList(),
+            }).ToList();
+        }
+
+        var climbs = new List<SessionClimb>();
+        if (gradeSystem is GradeSystem system)
+        {
+            climbs = (request.Climbs ?? []).Select((climb, position) => new SessionClimb
+            {
+                Position = position,
+                // Saved the way the grade list writes it, so "v4" is saved as "V4"
+                Grade = Grading.Normalize(system, climb.Grade) ?? climb.Grade,
+                Attempts = climb.Attempts,
+                Sent = climb.Sent,
+                HoldColour = climb.HoldColour,
+                Note = TrackerRules.CleanNote(climb.Note),
+            }).ToList();
+        }
+
+        return (exercises, climbs);
+    }
 
     // One session, ready to send: its exercises and sets or its climbs, its totals, its records
     // and its comments
@@ -451,11 +532,11 @@ public static class SessionEndpoints
     private static int SetsDone(TrainingSession session) =>
         session.Exercises.Sum(item => item.Sets.Count(set => set.Done));
 
-    // Weight × reps over the done sets. A dumbbell weight counts twice, one in each hand.
+    // Weight × reps over the done sets, with a dumbbell weight counted twice (see TrackerRules.Volume)
     private static decimal VolumeKg(TrainingSession session) =>
-        session.Exercises.Sum(item =>
-            item.Sets.Where(set => set.Done).Sum(set => set.WeightKg * set.Reps)
-            * (item.Exercise.Equipment == Equipment.Dumbbell ? 2 : 1));
+        session.Exercises.Sum(item => item.Sets
+            .Where(set => set.Done)
+            .Sum(set => TrackerRules.Volume(set.WeightKg, set.Reps, item.Exercise.Equipment)));
 
     private static PlaceSummary? PlaceOf(TrainingSession session) =>
         session.Place is null

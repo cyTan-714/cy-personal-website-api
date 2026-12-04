@@ -3,14 +3,17 @@ using CyPersonalWebsite.Api.Data;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
-// Your tracker settings, as GET /api/settings sends them and PUT /api/settings takes them
+// Your tracker settings, as GET /api/settings sends them and PUT /api/settings takes them.
+// WeeklyTarget is how many sessions a week you're aiming for. PUT can leave it out, and then it stays
+// as it is, so a version of the site from before the weekly target can still save the other settings.
 public record SettingsData(
     bool RestTimerOn,
     int RestSeconds,
     Visibility DefaultVisibility,
     decimal BarbellStep,
     decimal DumbbellStep,
-    decimal MachineStep);
+    decimal MachineStep,
+    int? WeeklyTarget = null);
 
 public static class SettingsEndpoints
 {
@@ -42,6 +45,11 @@ public static class SettingsEndpoints
             {
                 errors["machineStep"] = [TrackerRules.StepMessage];
             }
+            // Left out (null), it isn't checked: "sometimes|integer|between:1,14" in Laravel
+            if (request.WeeklyTarget is < 1 or > 14)
+            {
+                errors["weeklyTarget"] = ["Aim for 1 to 14 sessions a week."];
+            }
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
@@ -54,6 +62,10 @@ public static class SettingsEndpoints
             settings.BarbellStep = request.BarbellStep;
             settings.DumbbellStep = request.DumbbellStep;
             settings.MachineStep = request.MachineStep;
+            if (request.WeeklyTarget is int weeklyTarget)
+            {
+                settings.WeeklyTarget = weeklyTarget;
+            }
             settings.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
 
@@ -69,5 +81,6 @@ public static class SettingsEndpoints
         settings.DefaultVisibility,
         settings.BarbellStep,
         settings.DumbbellStep,
-        settings.MachineStep);
+        settings.MachineStep,
+        settings.WeeklyTarget);
 }

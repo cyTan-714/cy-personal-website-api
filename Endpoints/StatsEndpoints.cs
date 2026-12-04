@@ -49,9 +49,6 @@ public static partial class StatsEndpoints
     private static readonly string[] BotWords =
         ["bot", "crawl", "spider", "slurp", "headless", "lighthouse", "preview", "facebookexternalhit"];
 
-    // Days are counted in Malaysian time, so "today" starts at midnight in KL
-    private const string StatsTimeZone = "Asia/Kuala_Lumpur";
-
     public static IEndpointRouteBuilder MapStatsEndpoints(this IEndpointRouteBuilder app)
     {
         // Record one event. The site sends it with navigator.sendBeacon, which posts the
@@ -122,14 +119,12 @@ public static partial class StatsEndpoints
         app.MapGet("/api/stats", async (AppDbContext db, int? days) =>
         {
             var dayCount = Math.Clamp(days ?? 30, 1, 365);
-            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(StatsTimeZone);
 
             // Today and the first day in Malaysian time, then midnight at the start of
-            // the first day in UTC, which is how the database stores times.
-            // Like Carbon's ->setTimezone('Asia/Kuala_Lumpur') and back.
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
+            // the first day in UTC, which is how the database stores times (see MalaysiaTime.cs)
+            var today = MalaysiaTime.Today();
             var firstDay = today.AddDays(1 - dayCount);
-            var startUtc = TimeZoneInfo.ConvertTimeToUtc(firstDay.ToDateTime(TimeOnly.MinValue), timeZone);
+            var startUtc = MalaysiaTime.StartOf(firstDay);
 
             // These only build queries, like an Eloquent builder before ->get().
             // Nothing runs in the database until a ToListAsync() below.
@@ -140,7 +135,7 @@ public static partial class StatsEndpoints
             // into Malaysian days. A personal site has a few thousand rows at most.
             var times = await pageViews.Select(e => new { e.CreatedAt, e.Landing }).ToListAsync();
             var byDay = times
-                .GroupBy(e => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(e.CreatedAt, timeZone)))
+                .GroupBy(e => MalaysiaTime.DateOf(e.CreatedAt))
                 .ToDictionary(day => day.Key, day => (Visits: day.Count(e => e.Landing), PageViews: day.Count()));
 
             // One entry for every day, including quiet ones, so the chart has no gaps

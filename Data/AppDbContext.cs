@@ -9,7 +9,7 @@ namespace CyPersonalWebsite.Api.Data;
 // with LINQ, a bit like Eloquent: db.Pings.CountAsync() is like Ping::count().
 // VisitEvents holds the visitor stats (see Endpoints/StatsEndpoints.cs), and the
 // sets after it hold the exercise tracker (set up in ConfigureTracker, below):
-// the gym, then bouldering and its places.
+// the gym, then bouldering and its places, then body weight.
 //
 // IdentityDbContext<AppUser> adds the account tables for us (users, roles,
 // logins and so on). IDataProtectionKeyContext adds a table for the keys that
@@ -33,6 +33,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionComment> SessionComments => Set<SessionComment>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceReview> PlaceReviews => Set<PlaceReview>();
+    public DbSet<WeighIn> WeighIns => Set<WeighIn>();
+    public DbSet<BodyGoal> BodyGoals => Set<BodyGoal>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -137,6 +139,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // One row per account, so the user id is the primary key
             settings.HasKey(s => s.UserId);
             settings.Property(s => s.DefaultVisibility).HasConversion<string>().HasMaxLength(20);
+            // The database's own default, so the settings rows that already exist get a weekly
+            // target of 3 when the migration adds the column (->default(3) in Laravel)
+            settings.Property(s => s.WeeklyTarget).HasDefaultValue(3);
             settings.HasOne<AppUser>().WithOne().HasForeignKey<TrackerSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -170,6 +175,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             reviews.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
             // One review per person and place
             reviews.HasIndex(r => new { r.PlaceId, r.UserId }).IsUnique();
+        });
+
+        builder.Entity<WeighIn>(weighIns =>
+        {
+            weighIns.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
+            // One weigh-in per person and day. The same index finds your weigh-ins by date.
+            weighIns.HasIndex(w => new { w.UserId, w.Date }).IsUnique();
+        });
+
+        builder.Entity<BodyGoal>(goals =>
+        {
+            // One goal per account, so the user id is the primary key
+            goals.HasKey(g => g.UserId);
+            goals.Property(g => g.Direction).HasConversion<string>().HasMaxLength(20);
+            goals.HasOne<AppUser>().WithOne().HasForeignKey<BodyGoal>(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

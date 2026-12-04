@@ -357,6 +357,149 @@ DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/4/comments/1
 
 ###
 
+# ---------- Weekly target, body weight and the dashboard (still signed in) ----------
+
+# Aim for 2 sessions a week. PUT saves all the settings at once, so the others are sent too.
+# (weeklyTarget can be left out, and then it stays as it is.)
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+Content-Type: application/json
+
+{ "restTimerOn": true, "restSeconds": 90, "defaultVisibility": "summary", "barbellStep": 2.5, "dumbbellStep": 1.25, "machineStep": 5, "weeklyTarget": 2 }
+
+###
+
+# A weekly target of 0 is turned away: 400, pointing at weeklyTarget
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+Content-Type: application/json
+
+{ "restTimerOn": true, "restSeconds": 90, "defaultVisibility": "summary", "barbellStep": 2.5, "dumbbellStep": 1.25, "machineStep": 5, "weeklyTarget": 0 }
+
+###
+
+# A goal before your first weigh-in: 409, because a goal starts from your latest weigh-in
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/goal
+Content-Type: application/json
+
+{ "direction": "gain", "targetKg": 65 }
+
+###
+
+# Your weight on 1 September. One weigh-in a day. The answer is the whole body-weight page.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/2026-09-01
+Content-Type: application/json
+
+{ "weightKg": 59.8 }
+
+###
+
+# Set a goal: gain to 65 kg by 30 June 2027. It starts from your latest weigh-in: 59.8 kg on 1 Sep.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/goal
+Content-Type: application/json
+
+{ "direction": "gain", "targetKg": 65, "targetDate": "2027-06-30" }
+
+###
+
+# A target below your current weight doesn't fit a gain: 400, pointing at targetKg
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/goal
+Content-Type: application/json
+
+{ "direction": "gain", "targetKg": 55 }
+
+###
+
+# Tuesday's weigh-in
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/2026-12-01
+Content-Type: application/json
+
+{ "weightKg": 61.1 }
+
+###
+
+# Thursday's. Send it twice with different weights: it's still one weigh-in, with the second weight.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/2026-12-03
+Content-Type: application/json
+
+{ "weightKg": 61.4 }
+
+###
+
+# Change only the date: the goal keeps its start (59.8 kg on 1 Sep), so your progress still counts
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/goal
+Content-Type: application/json
+
+{ "direction": "gain", "targetKg": 65, "targetDate": "2027-12-31" }
+
+###
+
+# Two decimal places is more than a scale shows: 400, pointing at weightKg
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/weight/2026-12-02
+Content-Type: application/json
+
+{ "weightKg": 61.25 }
+
+###
+
+# The body-weight page: latest 61.4 kg (3 Dec), previous 61.1 kg (1 Dec), the goal, and the weigh-ins
+# of the last 12 weeks, each with its 7-day average. Add ?days=365 for a year.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/weight
+
+###
+
+# Delete Tuesday's weigh-in. Now the one before Thursday's is 1 September's.
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/weight/2026-12-01
+
+###
+
+# Edit a saved session: last Thursday's push day (id 1) had a fourth set of bench press, and it took
+# 45 minutes. The exercises and sets you send replace the old ones.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/1
+Content-Type: application/json
+
+{
+  "title": "Push day",
+  "startedAt": "2026-11-26T10:40:00Z",
+  "endedAt": "2026-11-26T11:25:00Z",
+  "visibility": "summary",
+  "note": "Added the set I forgot",
+  "exercises": [
+    { "exerciseId": 1, "sets": [
+      { "weightKg": 57.5, "reps": 5, "done": true },
+      { "weightKg": 57.5, "reps": 5, "done": true },
+      { "weightKg": 57.5, "reps": 5, "done": true },
+      { "weightKg": 57.5, "reps": 4, "done": true }
+    ] }
+  ]
+}
+
+###
+
+# A gym session can't be given climbs: 400, pointing at type
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/1
+Content-Type: application/json
+
+{
+  "title": "Push day",
+  "startedAt": "2026-11-26T10:40:00Z",
+  "visibility": "summary",
+  "exercises": [ { "exerciseId": 1, "sets": [ { "weightKg": 57.5, "reps": 5, "done": true } ] } ],
+  "climbs": [ { "grade": "5", "attempts": 1, "sent": true } ]
+}
+
+###
+
+# The dashboard. Run in the week of 30 Nov – 6 Dec, with everything above:
+# - thisWeek: 2 sessions (Wed and Thu) against your target of 2; lifted 4743 kg against 1092.5 kg
+#   last week; 3 sends, the hardest 7 dots
+# - streak: 2 weeks, counting this one
+# - activity: 4 days; last Thursday now has 45 minutes, as it was given an end time above
+# - pyramid: BUMP dots from 8 (0 sends) down to 4, hardest send 7 (about V5), flashed up to 5
+# - records, newest first: bench press 60 kg × 5 (up from 57.5 kg × 5), then your first 7 dots
+#   (up from 6). Each has "type": "gym" or "type": "bouldering".
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
 # Sign out
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 
