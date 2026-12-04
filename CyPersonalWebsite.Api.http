@@ -219,6 +219,144 @@ Content-Type: application/json
 
 ###
 
+# ---------- Bouldering and places (still signed in) ----------
+
+# The three grade systems with their grades, easiest first. BUMP's dots come with Gear Loop's
+# rough V and Font estimates, because BUMP publishes no official chart. Works signed out too.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/grading
+
+###
+
+# Every place: BUMP's three branches to begin with. Signed in, each one also has lastVisitAt
+# (your latest session there) and myStars (your rating).
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places
+
+###
+
+# One place by its slug, with its reviews and the other BUMP branches
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one
+
+###
+
+# Rate it. Sending it again changes your review instead of adding a second one.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/places/1/review
+Content-Type: application/json
+
+{ "stars": 5, "text": "Great setting, friendly crowd." }
+
+###
+
+# Add a place of your own: a made-up gym, just to try it on your computer. It gets id 1000 and
+# the slug practice-wall. Send it twice: the second time is 409, with the first one's id.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/places
+Content-Type: application/json
+
+{ "name": "Practice Wall", "area": "Petaling Jaya", "gradeSystem": "v", "website": "https://example.com" }
+
+###
+
+# A link that isn't a web address is turned away: 400, pointing at website
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/places
+Content-Type: application/json
+
+{ "name": "Another Wall", "area": "Petaling Jaya", "gradeSystem": "font", "website": "javascript:alert(1)" }
+
+###
+
+# The built-in places can't be changed: 403
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/places/1
+Content-Type: application/json
+
+{ "name": "BUMP Bouldering", "branch": "Jaya One", "area": "PJ", "gradeSystem": "bumpDots" }
+
+###
+
+# Add a past bouldering session at BUMP Jaya One (place 1): last Saturday's. Its grades are BUMP
+# dots, the place's own system, so gradeSystem can be left out. The hardest send is 6 dots. It's
+# your first bouldering session, so there's nothing to beat yet: climbRecord is null.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000011",
+  "type": "bouldering",
+  "placeId": 1,
+  "title": "Bouldering",
+  "startedAt": "2026-11-28T11:00:00Z",
+  "endedAt": "2026-11-28T13:05:00Z",
+  "visibility": "summary",
+  "climbs": [
+    { "grade": "5", "attempts": 1, "sent": true, "holdColour": "red" },
+    { "grade": "6", "attempts": 3, "sent": true, "holdColour": "blue", "note": "Slab, trust the feet" },
+    { "grade": "7", "attempts": 5, "sent": false, "holdColour": "pink" }
+  ]
+}
+
+###
+
+# Wednesday's session. The 7-dot problem goes this time, harder than anything you sent before, so
+# the answer has "climbRecord": { "grade": "7", "previousBest": "6" }. Sends 3, flashes 1.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000012",
+  "type": "bouldering",
+  "placeId": 1,
+  "title": "Bouldering",
+  "startedAt": "2026-12-02T11:30:00Z",
+  "endedAt": "2026-12-02T13:20:00Z",
+  "visibility": "summary",
+  "climbs": [
+    { "grade": "4", "attempts": 1, "sent": true, "holdColour": "green" },
+    { "grade": "6", "attempts": 4, "sent": false, "holdColour": "purple", "note": "Crux is the left heel hook" },
+    { "grade": "6", "attempts": 2, "sent": true, "holdColour": "yellow" },
+    { "grade": "7", "attempts": 6, "sent": true, "holdColour": "pink", "note": "Big move at the top" }
+  ]
+}
+
+###
+
+# A grade that isn't a BUMP dot is turned away: 400, pointing at climbs[0].grade
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "3f9b8c2e-1a4d-4e6f-9b7a-000000000013",
+  "type": "bouldering",
+  "placeId": 1,
+  "title": "Bouldering",
+  "startedAt": "2026-12-02T11:30:00Z",
+  "visibility": "private",
+  "climbs": [ { "grade": "V4", "attempts": 1, "sent": true } ]
+}
+
+###
+
+# Your sessions, gym and bouldering together, newest first. The bouldering ones have their
+# place, sends, flashes and hardest send.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+
+###
+
+# Wednesday's bouldering session with every problem (id 4, if the tables started empty)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/4
+
+###
+
+# Comment on it the day after. The answer is the new comment, with its id.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/4/comments
+Content-Type: application/json
+
+{ "text": "Forearms are sore today. Worth it." }
+
+###
+
+# Delete that comment (id 1, if it's your first)
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/4/comments/1
+
+###
+
 # Sign out
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 
@@ -253,3 +391,8 @@ Content-Type: text/plain
 
 # Signed out (above), the tracker answers 401
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+
+###
+
+# Places are public, so they work signed out: lastVisitAt and myStars are null
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places

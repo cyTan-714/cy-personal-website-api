@@ -4,10 +4,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
-// A gym session, as the phone sends it: when you tap Finish after logging it live, or when you
+// A session, as the phone sends it: when you tap Finish after logging it live, or when you
 // save one you're adding afterwards with a past date and time. Both are saved the same way.
 // The times can be in any time zone (the phone sends UTC); they're saved in UTC.
 // EndedAt can be left out for a session added afterwards, when you don't remember how long it took.
+//
+// Type says which kind it is, and is "gym" when left out. A gym session has Exercises. A bouldering
+// session has a PlaceId, Climbs, and the GradeSystem the climbs are graded in (left out, it's the
+// place's own).
 public record SaveSessionRequest(
     Guid ClientId,
     int? WorkoutId,
@@ -16,17 +20,33 @@ public record SaveSessionRequest(
     DateTimeOffset? EndedAt,
     Visibility Visibility,
     string? Note,
-    List<SessionExerciseRequest> Exercises);
+    List<SessionExerciseRequest>? Exercises,
+    SessionType Type,
+    int? PlaceId,
+    GradeSystem? GradeSystem,
+    List<SessionClimbRequest>? Climbs);
 
 public record SessionExerciseRequest(int ExerciseId, string? Note, List<SessionSetRequest> Sets);
 
 // For dumbbells, WeightKg is the weight of one dumbbell
 public record SessionSetRequest(decimal WeightKg, int Reps, bool Done);
 
+// One boulder problem: its grade in the session's grade system ("6", "V4", "6A+"), how many goes
+// it took, whether you sent it, and the colour of its holds (optional)
+public record SessionClimbRequest(string Grade, int Attempts, bool Sent, HoldColour? HoldColour, string? Note);
+
 public record VisibilityRequest(Visibility Visibility);
 
-// A session in a list: its totals, without the sets. VolumeKg is weight × reps over the
-// done sets, with dumbbells counted twice.
+// What the site sends to comment on one of your sessions
+public record CommentRequest(string Text);
+
+// Where a bouldering session was, enough for a list or a link to the place
+public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
+
+// A session in a list: its totals, without the sets or problems. For the gym, VolumeKg is
+// weight × reps over the done sets, with dumbbells counted twice. For bouldering, Sends counts the
+// problems you sent, Flashes the ones sent on the first go, and HardestSend is the hardest grade
+// you sent (null if none).
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -36,10 +56,18 @@ public record SessionListItem(
     Visibility Visibility,
     int ExerciseCount,
     int SetsDone,
-    decimal VolumeKg);
+    decimal VolumeKg,
+    PlaceSummary? Place,
+    GradeSystem? GradeSystem,
+    int ClimbCount,
+    int Sends,
+    int Flashes,
+    string? HardestSend);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
-// from earlier sessions, and IsRecord marks the set that did it.
+// from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
+// set when the hardest problem you sent beats every send from your earlier sessions in the same
+// grade system ("First 7 dots"). Comments are oldest first.
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -53,7 +81,15 @@ public record SessionResponse(
     int SetsDone,
     decimal VolumeKg,
     List<SessionExerciseResponse> Exercises,
-    List<RecordResponse> Records);
+    List<RecordResponse> Records,
+    PlaceSummary? Place,
+    GradeSystem? GradeSystem,
+    List<SessionClimbResponse> Climbs,
+    int Sends,
+    int Flashes,
+    string? HardestSend,
+    ClimbRecordResponse? ClimbRecord,
+    List<CommentResponse> Comments);
 
 public record SessionExerciseResponse(int ExerciseId, string Name, Equipment Equipment, string? Note, List<SessionSetResponse> Sets);
 
@@ -61,13 +97,21 @@ public record SessionSetResponse(decimal WeightKg, int Reps, bool Done, bool IsR
 
 public record RecordResponse(int ExerciseId, string Name, decimal WeightKg, int Reps, decimal PreviousWeightKg, int PreviousReps);
 
+// A problem as the API sends it. A flash is a send on the first go.
+public record SessionClimbResponse(string Grade, int Attempts, bool Sent, bool IsFlash, HoldColour? HoldColour, string? Note);
+
+// The grade you sent for the first time, and your hardest send before it
+public record ClimbRecordResponse(string Grade, string PreviousBest);
+
+public record CommentResponse(int Id, string Text, DateTime CreatedAt);
+
 public static class SessionEndpoints
 {
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder app)
     {
         var sessionRoutes = app.MapGroup("/api/sessions").RequireAuthorization();
 
-        // Your sessions, newest first, 20 at a time. For the next page, pass the
+        // Your sessions of every kind, newest first, 20 at a time. For the next page, pass the
         // startedAt of the last one as ?before=
         sessionRoutes.MapGet("/", async (ClaimsPrincipal user, AppDbContext db, DateTimeOffset? before, int? limit) =>
         {
@@ -91,7 +135,13 @@ public static class SessionEndpoints
                 s.Visibility,
                 s.Exercises.Count,
                 SetsDone(s),
-                VolumeKg(s))).ToList());
+                VolumeKg(s),
+                PlaceOf(s),
+                s.GradeSystem,
+                s.Climbs.Count,
+                Sends(s),
+                Flashes(s),
+                HardestSend(s))).ToList());
         });
 
         sessionRoutes.MapGet("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
@@ -117,32 +167,25 @@ public static class SessionEndpoints
                 return Results.Ok(await LoadResponseAsync(db, userId, existingId));
             }
 
-            var errors = await ValidateAsync(db, userId, request);
+            var (errors, gradeSystem) = await ValidateAsync(db, userId, request);
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
             }
 
+            var isGym = request.Type == SessionType.Gym;
+
             // If the workout was deleted while you were training, the session is saved anyway,
             // just without the link. Losing a session would be worse.
-            var workoutExists = request.WorkoutId is int workoutId
+            var workoutExists = isGym
+                && request.WorkoutId is int workoutId
                 && await db.Workouts.AnyAsync(w => w.Id == workoutId && w.UserId == userId);
 
-            var now = DateTime.UtcNow;
-            var session = new TrainingSession
+            // A gym session's exercises and sets, or a bouldering session's climbs
+            var exercises = new List<SessionExercise>();
+            if (isGym)
             {
-                UserId = userId,
-                ClientId = request.ClientId,
-                Type = SessionType.Gym,
-                WorkoutId = workoutExists ? request.WorkoutId : null,
-                Title = TrackerRules.CleanName(request.Title),
-                StartedAt = request.StartedAt.UtcDateTime,
-                EndedAt = request.EndedAt?.UtcDateTime,
-                Visibility = request.Visibility,
-                Note = TrackerRules.CleanNote(request.Note),
-                CreatedAt = now,
-                UpdatedAt = now,
-                Exercises = request.Exercises.Select((exercise, position) => new SessionExercise
+                exercises = (request.Exercises ?? []).Select((exercise, position) => new SessionExercise
                 {
                     ExerciseId = exercise.ExerciseId,
                     Position = position,
@@ -154,11 +197,46 @@ public static class SessionEndpoints
                         Reps = set.Reps,
                         Done = set.Done,
                     }).ToList(),
-                }).ToList(),
+                }).ToList();
+            }
+
+            var climbs = new List<SessionClimb>();
+            if (gradeSystem is GradeSystem system)
+            {
+                climbs = (request.Climbs ?? []).Select((climb, position) => new SessionClimb
+                {
+                    Position = position,
+                    // Saved the way the grade list writes it, so "v4" is saved as "V4"
+                    Grade = Grading.Normalize(system, climb.Grade) ?? climb.Grade,
+                    Attempts = climb.Attempts,
+                    Sent = climb.Sent,
+                    HoldColour = climb.HoldColour,
+                    Note = TrackerRules.CleanNote(climb.Note),
+                }).ToList();
+            }
+
+            var now = DateTime.UtcNow;
+            var session = new TrainingSession
+            {
+                UserId = userId,
+                ClientId = request.ClientId,
+                Type = request.Type,
+                WorkoutId = workoutExists ? request.WorkoutId : null,
+                PlaceId = isGym ? null : request.PlaceId,
+                GradeSystem = gradeSystem,
+                Title = TrackerRules.CleanName(request.Title),
+                StartedAt = request.StartedAt.UtcDateTime,
+                EndedAt = request.EndedAt?.UtcDateTime,
+                Visibility = request.Visibility,
+                Note = TrackerRules.CleanNote(request.Note),
+                CreatedAt = now,
+                UpdatedAt = now,
+                Exercises = exercises,
+                Climbs = climbs,
             };
             db.TrainingSessions.Add(session);
-            // The session, then its exercises, then their sets, in one transaction:
-            // like wrapping three Eloquent creates in DB::transaction()
+            // The session with its exercises and sets, or its climbs, in one transaction:
+            // like wrapping several Eloquent creates in DB::transaction()
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/sessions/{session.Id}", await LoadResponseAsync(db, userId, session.Id));
@@ -177,7 +255,8 @@ public static class SessionEndpoints
             return updated == 0 ? Results.NotFound() : Results.NoContent();
         });
 
-        // Delete a session. The database removes its exercises and sets with it.
+        // Delete a session. The database removes its exercises and sets, or its climbs, and its
+        // comments with it.
         sessionRoutes.MapDelete("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
         {
             var userId = user.GetUserId();
@@ -187,20 +266,73 @@ public static class SessionEndpoints
             return deleted == 0 ? Results.NotFound() : Results.NoContent();
         });
 
+        // Comment on one of your sessions, such as how it felt the next day: { "text": "..." }
+        sessionRoutes.MapPost("/{id:int}/comments", async (int id, CommentRequest request, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            // How many comments it has, or null when it isn't one of your sessions
+            var commentCount = await db.TrainingSessions
+                .Where(s => s.Id == id && s.UserId == userId)
+                .Select(s => (int?)s.Comments.Count)
+                .FirstOrDefaultAsync();
+            if (commentCount is null)
+            {
+                return Results.NotFound();
+            }
+
+            var text = TrackerRules.CleanNote(request.Text);
+            if (text is null || text.Length > 1000)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["text"] = ["Write a comment of up to 1,000 characters."],
+                });
+            }
+            if (commentCount >= 100)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["text"] = ["A session can have up to 100 comments."],
+                });
+            }
+
+            var comment = new SessionComment { SessionId = id, UserId = userId, Text = text, CreatedAt = DateTime.UtcNow };
+            db.SessionComments.Add(comment);
+            await db.SaveChangesAsync();
+
+            return Results.Created(
+                $"/api/sessions/{id}/comments/{comment.Id}",
+                new CommentResponse(comment.Id, comment.Text, comment.CreatedAt));
+        });
+
+        // Delete one of your comments
+        sessionRoutes.MapDelete("/{id:int}/comments/{commentId:int}", async (int id, int commentId, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            var deleted = await db.SessionComments
+                .Where(c => c.Id == commentId && c.SessionId == id && c.UserId == userId)
+                .ExecuteDeleteAsync();
+            return deleted == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
         return app;
     }
 
-    // Sessions with their exercises (each with its name and equipment) and sets. AsSingleQuery
-    // fetches it all in one SQL query with JOINs; EF wants that choice spelled out when a query
-    // loads more than one list, and logs a warning otherwise.
+    // Sessions with everything a list needs: a gym session's exercises (each with its name and
+    // equipment) and sets, a bouldering session's place and climbs. AsSingleQuery fetches it all
+    // in one SQL query with JOINs; EF wants that choice spelled out when a query loads more than
+    // one list, and logs a warning otherwise.
     private static IQueryable<TrainingSession> LoadFull(AppDbContext db) =>
         db.TrainingSessions
             .AsNoTracking()
             .Include(s => s.Exercises).ThenInclude(se => se.Exercise)
             .Include(s => s.Exercises).ThenInclude(se => se.Sets)
+            .Include(s => s.Place)
+            .Include(s => s.Climbs)
             .AsSingleQuery();
 
-    // One session, ready to send: its exercises and sets in order, its totals and its records
+    // One session, ready to send: its exercises and sets or its climbs, its totals, its records
+    // and its comments
     private static async Task<SessionResponse?> LoadResponseAsync(AppDbContext db, string userId, int id)
     {
         var session = await LoadFull(db).FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
@@ -209,13 +341,60 @@ public static class SessionEndpoints
             return null;
         }
 
+        var (exercises, records) = await GymDetailsAsync(db, userId, session);
+        var climbs = session.Climbs
+            .OrderBy(c => c.Position)
+            .Select(c => new SessionClimbResponse(c.Grade, c.Attempts, c.Sent, IsFlash: c.Sent && c.Attempts == 1, c.HoldColour, c.Note))
+            .ToList();
+        var climbRecord = await ClimbRecordAsync(db, userId, session);
+        var comments = await db.SessionComments
+            .Where(c => c.SessionId == session.Id)
+            .OrderBy(c => c.CreatedAt)
+            .ThenBy(c => c.Id)
+            .Select(c => new CommentResponse(c.Id, c.Text, c.CreatedAt))
+            .ToListAsync();
+
+        return new SessionResponse(
+            session.Id,
+            session.ClientId,
+            session.Type,
+            session.WorkoutId,
+            session.Title,
+            session.StartedAt,
+            session.EndedAt,
+            session.Visibility,
+            session.Note,
+            SetsDone(session),
+            VolumeKg(session),
+            exercises,
+            records,
+            PlaceOf(session),
+            session.GradeSystem,
+            climbs,
+            Sends(session),
+            Flashes(session),
+            HardestSend(session),
+            climbRecord,
+            comments);
+    }
+
+    // A gym session's exercises with their sets in order, and the records it set compared with
+    // the sessions before it. Both are empty for a bouldering session.
+    private static async Task<(List<SessionExerciseResponse> Exercises, List<RecordResponse> Records)> GymDetailsAsync(
+        AppDbContext db, string userId, TrainingSession session)
+    {
+        var exercises = new List<SessionExerciseResponse>();
+        var records = new List<RecordResponse>();
         var items = session.Exercises.OrderBy(se => se.Position).ToList();
+        if (items.Count == 0)
+        {
+            return (exercises, records);
+        }
+
         // Your history from before this session, to see what it beat
         var history = await GymHistory.LoadAsync(
             db, userId, items.Select(se => se.ExerciseId).ToList(), before: session.StartedAt);
 
-        var exercises = new List<SessionExerciseResponse>();
-        var records = new List<RecordResponse>();
         foreach (var item in items)
         {
             var sets = item.Sets.OrderBy(set => set.Position).ToList();
@@ -238,20 +417,35 @@ public static class SessionEndpoints
                 sets.Select(set => new SessionSetResponse(set.WeightKg, set.Reps, set.Done, IsRecord: set == record)).ToList()));
         }
 
-        return new SessionResponse(
-            session.Id,
-            session.ClientId,
-            session.Type,
-            session.WorkoutId,
-            session.Title,
-            session.StartedAt,
-            session.EndedAt,
-            session.Visibility,
-            session.Note,
-            SetsDone(session),
-            VolumeKg(session),
-            exercises,
-            records);
+        return (exercises, records);
+    }
+
+    // "First 7 dots": the session's hardest send, when it's harder than every problem you sent in
+    // your earlier sessions in the same grade system. Like the gym, your first session in a grade
+    // system has nothing to beat, so it sets no record.
+    private static async Task<ClimbRecordResponse?> ClimbRecordAsync(AppDbContext db, string userId, TrainingSession session)
+    {
+        var hardest = HardestSend(session);
+        if (session.GradeSystem is not GradeSystem system || hardest is null)
+        {
+            return null;
+        }
+
+        // Every grade you'd sent before this session started (a few dozen at most), then C#
+        // finds the hardest, because only the grade lists know which grade is harder
+        var earlierGrades = await db.SessionClimbs
+            .Where(c => c.Sent
+                && c.Session.UserId == userId
+                && c.Session.GradeSystem == system
+                && c.Session.StartedAt < session.StartedAt)
+            .Select(c => c.Grade)
+            .Distinct()
+            .ToListAsync();
+        var earlierBest = earlierGrades.MaxBy(grade => Grading.Rank(system, grade));
+
+        return earlierBest is not null && Grading.Rank(system, hardest) > Grading.Rank(system, earlierBest)
+            ? new ClimbRecordResponse(hardest, earlierBest)
+            : null;
     }
 
     private static int SetsDone(TrainingSession session) =>
@@ -263,9 +457,25 @@ public static class SessionEndpoints
             item.Sets.Where(set => set.Done).Sum(set => set.WeightKg * set.Reps)
             * (item.Exercise.Equipment == Equipment.Dumbbell ? 2 : 1));
 
+    private static PlaceSummary? PlaceOf(TrainingSession session) =>
+        session.Place is null
+            ? null
+            : new PlaceSummary(session.Place.Id, session.Place.Slug, session.Place.Name, session.Place.Branch);
+
+    private static int Sends(TrainingSession session) => session.Climbs.Count(c => c.Sent);
+
+    private static int Flashes(TrainingSession session) => session.Climbs.Count(c => c.Sent && c.Attempts == 1);
+
+    // The hardest grade sent in a bouldering session (the first one logged, if two tie), or null
+    private static string? HardestSend(TrainingSession session) =>
+        session.GradeSystem is GradeSystem system
+            ? session.Climbs.Where(c => c.Sent).MaxBy(c => Grading.Rank(system, c.Grade))?.Grade
+            : null;
+
     // The checks, like the rules() of a Laravel form request. The keys use the JSON names,
     // such as exercises[0].sets[1].reps, so the site can point at the right field.
-    private static async Task<Dictionary<string, string[]>> ValidateAsync(
+    // For a bouldering session, it also works out the grade system its climbs are graded in.
+    private static async Task<(Dictionary<string, string[]> Errors, GradeSystem? GradeSystem)> ValidateAsync(
         AppDbContext db, string userId, SaveSessionRequest request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -305,23 +515,41 @@ public static class SessionEndpoints
             Fail("note", "Keep the note to 1,000 characters.");
         }
 
+        if (request.Type == SessionType.Bouldering)
+        {
+            var gradeSystem = await ValidateBoulderingAsync(db, request, Fail);
+            return (errors, gradeSystem);
+        }
+
+        await ValidateGymAsync(db, userId, request, Fail);
+        return (errors, null);
+    }
+
+    // A gym session: between 1 and 30 exercises, each with 1 to 30 sets, and at least one set done
+    private static async Task ValidateGymAsync(AppDbContext db, string userId, SaveSessionRequest request, Action<string, string> fail)
+    {
+        if (request.PlaceId is not null || request.Climbs is { Count: > 0 })
+        {
+            fail("type", "Only a bouldering session has a place and climbs.");
+        }
+
         var exercises = request.Exercises ?? [];
         if (exercises.Count is 0 or > 30)
         {
-            Fail("exercises", "A session has between 1 and 30 exercises.");
-            return errors;
+            fail("exercises", "A session has between 1 and 30 exercises.");
+            return;
         }
 
         var exerciseIds = exercises.Select(e => e.ExerciseId).Distinct().ToList();
         if (exerciseIds.Count != exercises.Count)
         {
-            Fail("exercises", "Each exercise can only be in a session once.");
+            fail("exercises", "Each exercise can only be in a session once.");
         }
         var found = await db.Exercises.CountAsync(e =>
             exerciseIds.Contains(e.Id) && (e.OwnerId == null || e.OwnerId == userId));
         if (found != exerciseIds.Count)
         {
-            Fail("exercises", "One of the exercises doesn't exist.");
+            fail("exercises", "One of the exercises doesn't exist.");
         }
 
         var anyDone = false;
@@ -329,13 +557,13 @@ public static class SessionEndpoints
         {
             if (exercises[i].Note?.Length > 500)
             {
-                Fail($"exercises[{i}].note", "Keep the note to 500 characters.");
+                fail($"exercises[{i}].note", "Keep the note to 500 characters.");
             }
 
             var sets = exercises[i].Sets ?? [];
             if (sets.Count is 0 or > 30)
             {
-                Fail($"exercises[{i}].sets", "An exercise has between 1 and 30 sets.");
+                fail($"exercises[{i}].sets", "An exercise has between 1 and 30 sets.");
                 continue;
             }
 
@@ -344,11 +572,11 @@ public static class SessionEndpoints
                 var set = sets[j];
                 if (set.WeightKg is < 0m or > 1000m || decimal.Round(set.WeightKg, 2) != set.WeightKg)
                 {
-                    Fail($"exercises[{i}].sets[{j}].weightKg", "Use a weight from 0 to 1,000 kg, with up to 2 decimal places.");
+                    fail($"exercises[{i}].sets[{j}].weightKg", "Use a weight from 0 to 1,000 kg, with up to 2 decimal places.");
                 }
                 if (set.Reps is < 0 or > 500 || (set.Done && set.Reps == 0))
                 {
-                    Fail($"exercises[{i}].sets[{j}].reps", "A done set needs 1 to 500 reps.");
+                    fail($"exercises[{i}].sets[{j}].reps", "A done set needs 1 to 500 reps.");
                 }
                 anyDone |= set.Done;
             }
@@ -356,9 +584,54 @@ public static class SessionEndpoints
 
         if (!anyDone)
         {
-            Fail("exercises", "Tick off at least one set before saving.");
+            fail("exercises", "Tick off at least one set before saving.");
+        }
+    }
+
+    // A bouldering session: a place, and between 1 and 100 problems with grades from the session's
+    // grade system. Sending nothing is fine: a session of attempts still counts. Returns that grade
+    // system: the one sent, or the place's own. Null when there's no such place.
+    private static async Task<GradeSystem?> ValidateBoulderingAsync(AppDbContext db, SaveSessionRequest request, Action<string, string> fail)
+    {
+        if (request.WorkoutId is not null || request.Exercises is { Count: > 0 })
+        {
+            fail("type", "A bouldering session has climbs, not a workout or exercises.");
         }
 
-        return errors;
+        var place = request.PlaceId is int placeId
+            ? await db.Places.AsNoTracking().FirstOrDefaultAsync(p => p.Id == placeId)
+            : null;
+        if (place is null)
+        {
+            fail("placeId", request.PlaceId is null ? "Choose the place you climbed at." : "That place doesn't exist.");
+            return null;
+        }
+        var gradeSystem = request.GradeSystem ?? place.GradeSystem;
+
+        var climbs = request.Climbs ?? [];
+        if (climbs.Count is 0 or > 100)
+        {
+            fail("climbs", "A session has between 1 and 100 problems.");
+            return gradeSystem;
+        }
+
+        for (var i = 0; i < climbs.Count; i++)
+        {
+            var climb = climbs[i];
+            if (Grading.Normalize(gradeSystem, climb.Grade) is null)
+            {
+                fail($"climbs[{i}].grade", "Pick a grade from the session's grade system.");
+            }
+            if (climb.Attempts is < 1 or > 100)
+            {
+                fail($"climbs[{i}].attempts", "A problem takes 1 to 100 attempts.");
+            }
+            if (climb.Note?.Length > 500)
+            {
+                fail($"climbs[{i}].note", "Keep the note to 500 characters.");
+            }
+        }
+
+        return gradeSystem;
     }
 }
