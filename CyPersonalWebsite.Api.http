@@ -31,12 +31,15 @@ Content-Type: application/json
 
 ###
 
-# Who is signed in?
+# Who is signed in? "isOwner" is true for the test account, because Site:OwnerEmail is
+# test@example.com on your computer (appsettings.Development.json). The role is given when the API
+# starts, so if you've only just signed up, restart the API and sign in again.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
 
 ###
 
-# Visitor stats for the last 7 days (sign in first, above)
+# Visitor stats for the last 7 days. Only the owner can read them (the test account, signed in
+# above). recentVisits lists the latest visits, each with its shortened IP address.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
 
 ###
@@ -538,8 +541,9 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 
 ###
 
-# Record a page view the way the site does: JSON sent as plain text.
-# Events from a signed-in browser aren't counted, so sign out first (above).
+# Record a page view the way the site does: JSON sent as plain text. The owner's own visits aren't
+# counted, so sign out first (above). The visit keeps a shortened IP address: on your computer
+# that's your own machine, 127.0.0.0 or ::.
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
 Content-Type: text/plain
 
@@ -577,9 +581,9 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/places
 
 # ---------- The public tracker page (signed out, like any visitor) ----------
 
-# The public tracker page. It shows the account in Tracker:OwnerEmail (test@example.com on your
-# computer, see appsettings.Development.json) and only its shared sessions. Run in the same week as
-# the dashboard, with everything above:
+# The public tracker page. It shows the site owner's log: the account in Site:OwnerEmail
+# (test@example.com on your computer, see appsettings.Development.json), and only its shared
+# sessions. Run in the same week as the dashboard, with everything above:
 # - activity: 4 sessions. Tuesday's leg day is private, so it isn't there.
 # - streak: 2 weeks, counting this one, against the weekly target of 2
 # - hardestSend: 7 dots (about V5), first sent on Wednesday
@@ -601,3 +605,54 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker/sessions?limit=2
 # The next two: the ones before Wednesday's session, given by its startedAt and its id (4, if the
 # tables started empty). Saturday's bouldering and last Thursday's push day, with "hasMore": false.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker/sessions?before=2026-12-02T11:30:00Z&beforeId=4&limit=2
+
+###
+
+# ---------- A second account, which isn't the owner ----------
+
+# Sign up a second account. Site:OwnerEmail is test@example.com, so this one is a normal user.
+# Sending it again is 400, as the email is taken.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "other@example.com", "password": "other-password-123", "displayName": "Other" }
+
+###
+
+# Sign in as it
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "other@example.com", "password": "other-password-123" }
+
+###
+
+# "isOwner": false
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# The visitor stats are the owner's alone: 403 for this account (and 401 when signed out)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
+
+###
+
+# This account isn't the owner, so its visits count, signed in or not
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
+Content-Type: text/plain
+
+{ "name": "page_view", "path": "/tracker", "landing": true }
+
+###
+
+# Back to the test account, the owner
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "test-password-123" }
+
+###
+
+# Today's stats: the visits above are at the top of recentVisits, newest first, with the
+# second account's /tracker visit first. Each has its shortened IP: 127.0.0.0 or :: on your computer.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=1

@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace CyPersonalWebsite.Api.Endpoints;
 
 // GET /api/public/tracker: the public tracker page in one answer. Anyone can call it, signed in or
-// not, and everyone gets the same answer. It shows one account, the one whose email is in the
-// Tracker:OwnerEmail setting (see the README), and only the sessions it has shared: the summary and
-// public ones. Private sessions are left out of everything here, as if they didn't exist.
+// not, and everyone gets the same answer. It shows the site owner's log: the account in the
+// Site:OwnerEmail setting (see Data/SiteOwner.cs), and only the sessions it has shared: the summary
+// and public ones. Private sessions are left out of everything here, as if they didn't exist.
 //
 // Streak, Activity and Pyramid are worked out the way the dashboard does (see DashboardEndpoints.cs),
 // but from the shared sessions alone, and WeeklyTarget is the target the streak counts against.
@@ -85,7 +85,8 @@ public static class PublicTrackerEndpoints
 
         publicRoutes.MapGet("/", async (AppDbContext db, UserManager<AppUser> users, IConfiguration config) =>
         {
-            var ownerId = await FindOwnerIdAsync(users, config);
+            // The site's owner. Null until Site:OwnerEmail is set, and the page answers 404.
+            var ownerId = await SiteOwner.FindIdAsync(users, config);
             if (ownerId is null)
             {
                 return Results.NotFound();
@@ -112,7 +113,7 @@ public static class PublicTrackerEndpoints
         publicRoutes.MapGet("/sessions", async (
             AppDbContext db, UserManager<AppUser> users, IConfiguration config, DateTimeOffset? before, int? beforeId, int? limit) =>
         {
-            var ownerId = await FindOwnerIdAsync(users, config);
+            var ownerId = await SiteOwner.FindIdAsync(users, config);
             if (ownerId is null)
             {
                 return Results.NotFound();
@@ -124,21 +125,6 @@ public static class PublicTrackerEndpoints
         });
 
         return app;
-    }
-
-    // The account the public page shows: the one with the email in the Tracker:OwnerEmail setting,
-    // read like config('tracker.owner_email') in Laravel. Null when the setting is empty or no account
-    // has that email, and the page then answers 404.
-    internal static async Task<string?> FindOwnerIdAsync(UserManager<AppUser> users, IConfiguration config)
-    {
-        var email = config["Tracker:OwnerEmail"];
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            return null;
-        }
-
-        var owner = await users.FindByEmailAsync(email.Trim());
-        return owner?.Id;
     }
 
     // The owner's sessions the public page may use: summary and public ones, never private. Every
