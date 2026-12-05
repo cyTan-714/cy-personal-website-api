@@ -12,15 +12,22 @@ public enum SessionType
     Bouldering,
 }
 
-// Who can see a session. Private comes first on purpose: it's the value an enum gets
-// when nothing is set, so a session sent without a choice stays hidden.
+// Who can see a session, from the most private to the most open. Members are people signed in to
+// the site; visitors are everyone else. Every page that shows sessions to other people follows the
+// same rule (see Endpoints/SessionAccess.cs).
+//
+// Private comes first on purpose: it's the value an enum gets when nothing is set, so a session sent
+// without a choice stays hidden. The levels are saved and sent as words ("summary"), not numbers, so
+// their order here can change without touching saved sessions.
 public enum Visibility
 {
     // Only you
     Private,
-    // Your public page shows the date, time and totals
+    // Members see everything; visitors don't see it at all
+    Community,
+    // "Public summary": visitors see the date, time and totals, and members see everything
     Summary,
-    // Your public page shows every exercise and set, or every problem
+    // Everyone sees everything: every exercise and set, or every problem
     Public,
 }
 

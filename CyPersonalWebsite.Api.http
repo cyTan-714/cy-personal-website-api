@@ -536,6 +536,14 @@ Content-Type: application/json
 
 ###
 
+# Make Saturday's bouldering session (id 3) Community: members see it in full, visitors not at all
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/visibility
+Content-Type: application/json
+
+{ "visibility": "community" }
+
+###
+
 # Sign out
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 
@@ -581,17 +589,19 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/places
 
 # ---------- The public tracker page (signed out, like any visitor) ----------
 
-# The public tracker page. It shows the site owner's log: the account in Site:OwnerEmail
-# (test@example.com on your computer, see appsettings.Development.json), and only its shared
-# sessions. Run in the same week as the dashboard, with everything above:
-# - activity: 4 sessions. Tuesday's leg day is private, so it isn't there.
-# - streak: 2 weeks, counting this one, against the weekly target of 2
+# The public tracker page, as a visitor sees it: "viewer": "visitor". It shows the site owner's log
+# (the account in Site:OwnerEmail: test@example.com on your computer, see appsettings.Development.json),
+# and only the summary and public sessions. Run in the same week as the dashboard, with everything above:
+# - activity: 3 sessions. Tuesday's leg day is private and Saturday's bouldering is Community, so
+#   neither is there.
+# - streak: 1 week, this one, against the weekly target of 2. Last week only has last Thursday's
+#   push day that a visitor can see.
 # - hardestSend: 7 dots (about V5), first sent on Wednesday
 # - lifts: bench press 60 kg × 5 only. The only squat was in the private leg day.
-# - pyramid: the same as the dashboard's
-# - feed, newest first: Thursday's push day in full, with its bench press record, then Wednesday's
-#   bouldering in full, with its four problems and "climbRecord": { "grade": "7", "previousBest": "6" }.
-#   Saturday's bouldering and last Thursday's push day are summaries, with their totals only.
+# - pyramid: from Wednesday alone: 8 dots (0) down to 4, with 1 send each at 7, 6 and 4, flashed up to 4
+# - feed, newest first: Thursday's push day in full, with its bench press record; Wednesday's
+#   bouldering in full, with its four problems but "climbRecord": null, because the 6 it beat was on
+#   Saturday, which a visitor can't see; last Thursday's push day as a summary, with its totals only.
 #   No notes or comments anywhere, and "hasMore": false.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker
 
@@ -603,7 +613,7 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker/sessions?limit=2
 ###
 
 # The next two: the ones before Wednesday's session, given by its startedAt and its id (4, if the
-# tables started empty). Saturday's bouldering and last Thursday's push day, with "hasMore": false.
+# tables started empty). Only last Thursday's push day, with "hasMore": false, as Saturday's is Community.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker/sessions?before=2026-12-02T11:30:00Z&beforeId=4&limit=2
 
 ###
@@ -629,6 +639,22 @@ Content-Type: application/json
 
 # "isOwner": false
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# The owner's tracker page as a member sees it: "viewer": "member". Everything but the private leg day,
+# and all of it in full:
+# - activity: 4 sessions, and the streak is 2 weeks, as Saturday's Community session counts now
+# - pyramid: the same as the dashboard's (flashed up to 5)
+# - feed: Wednesday's bouldering has "climbRecord": { "grade": "7", "previousBest": "6" }; Saturday's
+#   bouldering (Community) lists its problems; last Thursday's push day (a public summary) lists its sets
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker
+
+###
+
+# The same page the way visitors see it, which is how you check what's public while signed in.
+# The same answer as the signed-out one above.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker?asVisitor=true
 
 ###
 

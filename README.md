@@ -29,8 +29,8 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
 | GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
 | GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
-| GET | `/api/public/tracker` | My public tracker page, from shared sessions only: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. 404 until `Site:OwnerEmail` is set |
-| GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older shared sessions for the public page, newest first, with `hasMore` |
+| GET | `/api/public/tracker` | My tracker page as the caller may see it: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. Visitors get the summary and public sessions; members (signed in) the community ones too, all in full. `?asVisitor=true` shows a member the visitors' view. 404 until `Site:OwnerEmail` is set |
+| GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older sessions for that page, newest first, with `hasMore`. The same viewer rule and `asVisitor` |
 
 ### Exercise tracker (signed-in only)
 
@@ -54,7 +54,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
-| PUT | `/api/sessions/{id}/visibility` | Changes who can see a session |
+| PUT | `/api/sessions/{id}/visibility` | Changes who can see a session: `private`, `community`, `summary` (public summary) or `public` |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
 | POST | `/api/sessions/{id}/comments` | Adds a comment to one of your sessions |
 | DELETE | `/api/sessions/{id}/comments/{commentId}` | Deletes one of your comments |
@@ -95,7 +95,8 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 - **Body weight:** one weigh-in a day, from 20 to 300 kg to one decimal place. A goal is gain, lose or keep, with a target weight and an optional date. The tracker never suggests an amount: it only checks that your target fits the direction. A goal starts from your latest weigh-in; changing only its target or date keeps that start, while switching between gain, lose and keep starts again.
 - **Weekly target and streak:** how many sessions a week you're aiming for (3 to begin with), set in the settings. Your streak is the weeks in a row that reached it. This week joins the streak once it reaches the target, and doesn't break it before Sunday.
 - **Dashboard:** this week's sessions, volume and sends; the streak; body weight; every day with a session in the last 52 weeks, with its minutes (sessions added without a length are counted separately); sends per grade over the last 90 days; your latest personal records; and your recent sessions.
-- **Public tracker page:** shows the site owner's log to everyone: the account in `Site:OwnerEmail`. Private sessions are left out of everything on it, as if they didn't exist. Summary and public sessions both count towards its numbers: the sessions shared in the last 52 weeks, the streak, the activity grid, the personal records (the best bench press, squat and deadlift, and the hardest send) and the grade pyramid. In its feed, a public session shows its exercises and done sets, or its problems, with the records it set; a summary session shows only its date, time and totals. Notes and comments never appear on it. Its records are worked out from the shared sessions alone, so they never hint at what's in a private one. The feed pages by start time and id (`?before=` and `&beforeId=`), so sessions that started at the same moment are never skipped.
+- **Visibility:** four levels, from the most private. **Private** ("Only me"): nobody else. **Community**: members see it in full, visitors not at all. **Summary** ("Public summary"): visitors see the date, time and totals, members see it in full. **Public**: everyone sees everything. Members are people signed in to the site; visitors are everyone else. Every page that shows sessions to other people follows this one rule (`Endpoints/SessionAccess.cs`), and works out its numbers (streak, records, pyramid) only from the sessions that viewer can see, so they never hint at the others. New accounts start at Private.
+- **Public tracker page:** shows the site owner's log (the account in `Site:OwnerEmail`) to each viewer by that rule, and the answer's `viewer` says which view it is: `visitor` or `member`. A signed-in member can add `?asVisitor=true` to see what visitors see. Its numbers are the sessions in the last 52 weeks, the streak, the activity grid, the personal records (the best bench press, squat and deadlift, and the hardest send) and the grade pyramid. In the feed, a session shown in full has its exercises and done sets, or its problems, with the records it set; a summary shown to a visitor has only its date, time and totals. Notes and comments never appear. The feed pages by start time and id (`?before=` and `&beforeId=`), so sessions that started at the same moment are never skipped. The code takes any account, not just the owner's, so profile pages for other members can use it later.
 - **Days:** the tracker and the visitor stats count days in Malaysian time (`Endpoints/MalaysiaTime.cs`), and weeks run Monday to Sunday.
 
 ## Configuration

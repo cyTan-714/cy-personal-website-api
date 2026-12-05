@@ -148,9 +148,10 @@ public static class DashboardEndpoints
     }
 
     // Loads the rows the numbers are added up from, for some sessions: all of yours for the
-    // dashboard, the shared ones for the public page (see PublicTrackerEndpoints.cs). A personal log
-    // holds a few hundred sessions and a few thousand sets, so the database sends them in three small
-    // queries, and C# adds them up: like ->select([...])->get() and then collection methods in Laravel.
+    // dashboard, or the ones a viewer may see for the public page (see PublicTrackerEndpoints.cs).
+    // A personal log holds a few hundred sessions and a few thousand sets, so the database sends them
+    // in three small queries, and C# adds them up: like ->select([...])->get() and then collection
+    // methods in Laravel.
     // The sets and sends only ever come from the sessions passed in. In SQL that's
     // "session_id IN (SELECT id FROM training_sessions WHERE ...)", like
     // ->whereIn('session_id', $sessions->select('id')) in Laravel.
@@ -344,8 +345,8 @@ public static class DashboardEndpoints
             hardestFlash);
     }
 
-    // Every personal record in the sessions given (all of yours on the dashboard, the shared ones on
-    // the public page), newest first. The same rules as a session's own page:
+    // Every personal record in the sessions given (all of yours on the dashboard, the ones a viewer
+    // may see on the public page), newest first. The same rules as a session's own page:
     // a gym session's best set of an exercise is a record when it beats your best from the sessions
     // before it, and a bouldering session's hardest send is one when it beats every send before it in
     // the same grade system. Here they're worked out for all the sessions at once, going through
