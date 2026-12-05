@@ -212,20 +212,26 @@ public static class PublicTrackerEndpoints
         return lifts;
     }
 
-    // A page of the feed: the sessions this viewer can see, newest first, older than the cursor when
-    // there is one. Like Laravel's cursorPaginate(), it pages by the columns the list is sorted by: the
-    // start time, then the id. Unlike ?page=2, a session saved in the meantime doesn't shift the pages,
-    // so none shows up twice, and the id tells apart sessions that started at the same moment, so none
-    // is skipped.
-    private static async Task<PublicFeed> LoadFeedAsync(
-        AppDbContext db, string userId, Viewer viewer, ILookup<int, PersonalRecord> records, DateTime? before, int? beforeId, int take)
-    {
-        var sessions = await VisibleSessions(SessionEndpoints.LoadFull(db), userId, viewer)
+    // Sessions newest first, from just before the cursor when there is one: the session with this start
+    // time (before) and id (beforeId). Like Laravel's cursorPaginate(), it pages by the columns the list
+    // is sorted by. Unlike ?page=2, a session saved in the meantime doesn't shift the pages, so none shows
+    // up twice, and the id tells apart sessions that started at the same moment, so none is skipped.
+    // The tracker's feed and a place's sessions both page this way.
+    internal static IQueryable<TrainingSession> NewestBefore(this IQueryable<TrainingSession> sessions, DateTime? before, int? beforeId) =>
+        sessions
             .Where(s => before == null
                 || s.StartedAt < before
                 || (s.StartedAt == before && beforeId != null && s.Id < beforeId))
             .OrderByDescending(s => s.StartedAt)
-            .ThenByDescending(s => s.Id)
+            .ThenByDescending(s => s.Id);
+
+    // A page of the feed: the sessions this viewer can see, newest first, older than the cursor when
+    // there is one (see NewestBefore)
+    private static async Task<PublicFeed> LoadFeedAsync(
+        AppDbContext db, string userId, Viewer viewer, ILookup<int, PersonalRecord> records, DateTime? before, int? beforeId, int take)
+    {
+        var sessions = await VisibleSessions(SessionEndpoints.LoadFull(db), userId, viewer)
+            .NewestBefore(before, beforeId)
             // One more than a page, to find out whether there are older ones, as Laravel's
             // simplePaginate() does
             .Take(take + 1)
@@ -236,10 +242,10 @@ public static class PublicTrackerEndpoints
             HasMore: sessions.Count > take);
     }
 
-    // One session for the feed. Shown in full (see SessionAccess.InFull), it has its exercises and done
-    // sets or its problems, and its records; otherwise it stops at its totals. Nothing here reads a note
-    // or a comment.
-    private static PublicSession ToPublicSession(TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records)
+    // One session as other people see it, for the tracker's feed and a place's page. Shown in full (see
+    // SessionAccess.InFull), it has its exercises and done sets or its problems, and its records;
+    // otherwise it stops at its totals. Nothing here reads a note or a comment.
+    internal static PublicSession ToPublicSession(TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records)
     {
         // The totals, the same as in your own sessions list
         var totals = SessionEndpoints.ToListItem(session);

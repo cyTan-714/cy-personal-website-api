@@ -192,6 +192,8 @@ app.MapDashboardEndpoints();
 // Bouldering places, their reviews and the grade systems. Anyone can read these;
 // adding a place or writing a review needs you signed in.
 app.MapPlaceEndpoints();
+// The sessions at a place, from everyone, as the caller may see them
+app.MapPlaceSessionEndpoints();
 // The public tracker page. Anyone can read it: it shows the site owner's log (Site:OwnerEmail),
 // and only the sessions the owner has shared.
 app.MapPublicTrackerEndpoints();
