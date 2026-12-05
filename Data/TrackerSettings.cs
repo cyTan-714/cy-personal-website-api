@@ -12,8 +12,9 @@ public class TrackerSettings
     public bool RestTimerOn { get; set; } = true;
     public int RestSeconds { get; set; } = 120;
 
-    // Who sees a new session, unless you pick something else when you finish it
-    public Visibility DefaultVisibility { get; set; } = Visibility.Summary;
+    // Who sees a new session, unless you pick something else when you finish it. A new account starts
+    // at Private ("Only me"), so nothing is shared until its owner chooses to share it.
+    public Visibility DefaultVisibility { get; set; } = Visibility.Private;
 
     // How much the + kg button adds, by equipment
     [Precision(5, 2)]
