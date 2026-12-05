@@ -618,6 +618,18 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker/sessions?before=202
 
 ###
 
+# The sessions at BUMP Jaya One, from everyone, as a visitor sees them: "count": 1, only Wednesday's
+# bouldering, in full, by { "name": "Test", "isOwner": true }. Its "climbRecord" is null, because the 6 it
+# beat was on Saturday, which a visitor can't see. Never anyone's email.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# A place that doesn't exist: 404
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/no-such-place/sessions
+
+###
+
 # ---------- A second account, which isn't the owner ----------
 
 # Sign up a second account. Site:OwnerEmail is test@example.com, so this one is a normal user.
@@ -655,6 +667,12 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker
 # The same page the way visitors see it, which is how you check what's public while signed in.
 # The same answer as the signed-out one above.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker?asVisitor=true
+
+###
+
+# The sessions at BUMP Jaya One as a member sees them: "count": 2. Wednesday's bouldering now has
+# "climbRecord": { "grade": "7", "previousBest": "6" }, and Saturday's (Community) is there in full.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
 
 ###
 
