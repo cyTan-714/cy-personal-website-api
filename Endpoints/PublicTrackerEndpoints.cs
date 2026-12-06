@@ -212,21 +212,8 @@ public static class PublicTrackerEndpoints
         return lifts;
     }
 
-    // Sessions newest first, from just before the cursor when there is one: the session with this start
-    // time (before) and id (beforeId). Like Laravel's cursorPaginate(), it pages by the columns the list
-    // is sorted by. Unlike ?page=2, a session saved in the meantime doesn't shift the pages, so none shows
-    // up twice, and the id tells apart sessions that started at the same moment, so none is skipped.
-    // The tracker's feed and a place's sessions both page this way.
-    internal static IQueryable<TrainingSession> NewestBefore(this IQueryable<TrainingSession> sessions, DateTime? before, int? beforeId) =>
-        sessions
-            .Where(s => before == null
-                || s.StartedAt < before
-                || (s.StartedAt == before && beforeId != null && s.Id < beforeId))
-            .OrderByDescending(s => s.StartedAt)
-            .ThenByDescending(s => s.Id);
-
     // A page of the feed: the sessions this viewer can see, newest first, older than the cursor when
-    // there is one (see NewestBefore)
+    // there is one (see NewestBefore in SessionQueries.cs)
     private static async Task<PublicFeed> LoadFeedAsync(
         AppDbContext db, string userId, Viewer viewer, ILookup<int, PersonalRecord> records, DateTime? before, int? beforeId, int take)
     {
