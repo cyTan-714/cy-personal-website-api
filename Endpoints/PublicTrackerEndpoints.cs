@@ -235,7 +235,7 @@ public static class PublicTrackerEndpoints
     internal static PublicSession ToPublicSession(TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records)
     {
         // The totals, the same as in your own sessions list
-        var totals = SessionEndpoints.ToListItem(session);
+        var totals = SessionEndpoints.ToListItem(session, records.Count());
         // The exercises you did: the ones with a ticked-off set, each with only those sets
         var exercises = session.Exercises
             .OrderBy(item => item.Position)

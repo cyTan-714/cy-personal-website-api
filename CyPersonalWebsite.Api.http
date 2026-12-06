@@ -204,7 +204,8 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/1/draft?before=2026-12-03
 
 ###
 
-# Your sessions, newest first, with their totals
+# Your sessions, newest first, with their totals. recordCount is how many personal records each one
+# set: 0 for your first session of an exercise (nothing to beat yet), 1 or more once you beat a best.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
 
 ###
@@ -721,3 +722,9 @@ Content-Type: application/json
 # Today's stats: the visits above are at the top of recentVisits, newest first, with the
 # second account's /tracker visit first. Each has its shortened IP: 127.0.0.0 or :: on your computer.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=1
+
+###
+
+# A later page: recordCount still counts every session before it, so a record set on an older page
+# shows the same count as on the first one. Use the startedAt and id of the last session you got.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?before=2026-12-03T10:00:00Z&beforeId=4&limit=2
