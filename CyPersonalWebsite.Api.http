@@ -342,6 +342,27 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
 
 ###
 
+# Only the bouldering ones: Wednesday's (id 4), then last Saturday's (id 3)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=bouldering
+
+###
+
+# Only the gym ones, one at a time: today's push day (id 2)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=gym&limit=1
+
+###
+
+# The next gym page, from just before the one above: its startedAt and id as the cursor. That's
+# last Thursday's push day (id 1), and after it the list is empty.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=gym&limit=1&before=2026-12-03T02:40:00Z&beforeId=2
+
+###
+
+# A type that doesn't exist is turned away: 400, pointing at type
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=running
+
+###
+
 # Wednesday's bouldering session with every problem (id 4, if the tables started empty)
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/4
 

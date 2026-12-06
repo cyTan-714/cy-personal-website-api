@@ -51,7 +51,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | PUT | `/api/workouts/order` | Puts your workouts in a new order |
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
-| GET | `/api/sessions?before=&limit=20` | Your sessions, newest first, with their totals |
+| GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals. `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |

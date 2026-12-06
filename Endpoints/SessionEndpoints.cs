@@ -124,18 +124,27 @@ public static class SessionEndpoints
     {
         var sessionRoutes = app.MapGroup("/api/sessions").RequireAuthorization();
 
-        // Your sessions of every kind, newest first, 20 at a time. For the next page, pass the
-        // startedAt of the last one as ?before=
-        sessionRoutes.MapGet("/", async (ClaimsPrincipal user, AppDbContext db, DateTimeOffset? before, int? limit) =>
+        // Your sessions, newest first, 20 at a time: every kind, or only one with ?type=gym or
+        // ?type=bouldering. For the next page, pass the last one's startedAt and id as ?before= and
+        // &beforeId=, so sessions that started at the same moment are never skipped. ?before= on its
+        // own still works the way it did, so the site keeps working while it moves to beforeId.
+        sessionRoutes.MapGet("/", async (
+            ClaimsPrincipal user, AppDbContext db, string? type, DateTimeOffset? before, int? beforeId, int? limit) =>
         {
+            if (!TryReadType(type, out var sessionType))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["type"] = ["Use gym or bouldering, or leave type out for every session."],
+                });
+            }
+
             var userId = user.GetUserId();
             var take = Math.Clamp(limit ?? 20, 1, 50);
-            var beforeUtc = before?.UtcDateTime;
-
             var sessions = await LoadFull(db)
-                .Where(s => s.UserId == userId && (beforeUtc == null || s.StartedAt < beforeUtc))
-                .OrderByDescending(s => s.StartedAt)
-                .ThenByDescending(s => s.Id)
+                .Where(s => s.UserId == userId)
+                .OfKind(sessionType)
+                .NewestBefore(before?.UtcDateTime, beforeId)
                 .Take(take)
                 .ToListAsync();
 
@@ -410,6 +419,24 @@ public static class SessionEndpoints
         }
 
         return (exercises, climbs);
+    }
+
+    // ?type= as a session type: gym or bouldering, in any letter case. Left out (or blank) means every
+    // type, so type is null. Anything else is false, for a 400. Only the names count: Enum.TryParse
+    // alone would also take "1" or "gym,bouldering".
+    private static bool TryReadType(string? text, out SessionType? type)
+    {
+        type = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+        var wanted = text.Trim();
+        type = Enum.GetValues<SessionType>()
+            .Where(value => string.Equals(value.ToString(), wanted, StringComparison.OrdinalIgnoreCase))
+            .Select(value => (SessionType?)value)
+            .FirstOrDefault();
+        return type is not null;
     }
 
     // One session, ready to send: its exercises and sets or its climbs, its totals, its records
