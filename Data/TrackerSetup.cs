@@ -2,9 +2,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Data;
 
-// Gets an account ready the first time it uses the tracker: default settings, plus its
-// own Push, Pull and Leg days. It runs on first use rather than at sign-up, so accounts
-// made before the tracker existed (like yours) are set up too.
+// Gets an account ready the first time it uses the tracker: its default settings. It runs on
+// first use rather than at sign-up, so accounts made before the tracker existed (like yours) are
+// set up too. A new account starts with no workouts, so Home doesn't guess what you'll do; the
+// Push, Pull and Leg days are templates to start one from (StarterWorkouts, GET
+// /api/workouts/starters). Accounts set up before that keep the copies they were given.
 public static class TrackerSetup
 {
     // Your settings, after setting the account up if this is its first visit
@@ -16,36 +18,11 @@ public static class TrackerSetup
             return settings;
         }
 
-        var now = DateTime.UtcNow;
-        settings = new TrackerSettings { UserId = userId, UpdatedAt = now };
+        settings = new TrackerSettings { UserId = userId, UpdatedAt = DateTime.UtcNow };
         db.TrackerSettings.Add(settings);
-
-        // The starter workouts point at built-in exercises, found by name
-        var names = StarterWorkouts.All.SelectMany(workout => workout.Exercises).Distinct().ToList();
-        var exerciseIds = await db.Exercises
-            .Where(e => e.OwnerId == null && names.Contains(e.Name))
-            .ToDictionaryAsync(e => e.Name, e => e.Id);
-
-        for (var i = 0; i < StarterWorkouts.All.Length; i++)
-        {
-            var starter = StarterWorkouts.All[i];
-            db.Workouts.Add(new Workout
-            {
-                UserId = userId,
-                Name = starter.Name,
-                Position = i,
-                IsStarter = true,
-                CreatedAt = now,
-                UpdatedAt = now,
-                Exercises = starter.Exercises
-                    .Select((name, position) => new WorkoutExercise { ExerciseId = exerciseIds[name], Position = position })
-                    .ToList(),
-            });
-        }
 
         try
         {
-            // The settings and the three workouts are saved together, in one transaction
             await db.SaveChangesAsync();
         }
         catch (DbUpdateException)

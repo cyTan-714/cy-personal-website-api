@@ -1253,6 +1253,10 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("rest_timer_on");
 
+                    b.Property<DateTime?>("SetUpAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("set_up_at");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1262,6 +1266,10 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(3)
                         .HasColumnName("weekly_target");
+
+                    b.Property<DateTime?>("WelcomeDismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("welcome_dismissed_at");
 
                     b.HasKey("UserId")
                         .HasName("pk_tracker_settings");

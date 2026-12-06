@@ -1,8 +1,9 @@
 namespace CyPersonalWebsite.Api.Data;
 
-// The workouts every account starts with, by exercise name (the names must match
-// StarterExercises.cs). Each account gets its own copy (see TrackerSetup.cs), so
-// renaming or changing yours doesn't touch anyone else's.
+// Templates for a new workout, by exercise name (the names must match StarterExercises.cs).
+// GET /api/workouts/starters sends them, and the workout editor can start from one; saving makes
+// a workout of your own, so changing it doesn't touch anyone else's. Accounts set up before new
+// accounts started empty were given a copy of each (IsStarter on Workout).
 public static class StarterWorkouts
 {
     public record Template(string Name, string[] Exercises);

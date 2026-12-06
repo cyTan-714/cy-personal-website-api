@@ -8,6 +8,9 @@ namespace CyPersonalWebsite.Api.Endpoints;
 
 // GET /api/dashboard: everything the tracker's dashboard shows, in one answer. Days and weeks are
 // Malaysian ones (see MalaysiaTime.cs), and a week runs from Monday to Sunday.
+// ShowWelcome: whether Home shows the welcome card (no sessions yet, and you haven't closed it).
+// SetUp: whether you've saved the first-time setup, which ticks its step on that card. Both come
+// last, so a site from before them just doesn't read them.
 public record DashboardResponse(
     DateOnly Today,
     WeekSummary ThisWeek,
@@ -16,7 +19,9 @@ public record DashboardResponse(
     ActivitySummary Activity,
     GradePyramid? Pyramid,
     List<PersonalRecord> Records,
-    List<SessionListItem> RecentSessions);
+    List<SessionListItem> RecentSessions,
+    bool ShowWelcome,
+    bool SetUp);
 
 // This week so far. Week is its number in the year, the way calendars number weeks (ISO weeks).
 // SessionsByDay has seven numbers, Monday first. LiftedKg adds up the volume of this week's gym
@@ -145,7 +150,23 @@ public static class DashboardEndpoints
                 Activity(sessions, today),
                 Pyramid(sends, today),
                 records.Take(RecordCount).ToList(),
-                recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList()));
+                recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList(),
+                // Worked out each time rather than stored: your first session hides the card by itself
+                settings.WelcomeDismissedAt is null && sessions.Count == 0,
+                settings.SetUpAt is not null));
+        }).RequireAuthorization();
+
+        // Closes the welcome card for good, on every device. Sending it again changes nothing, so
+        // the first time you closed it is the one kept (like updating a column only whereNull()).
+        app.MapPost("/api/dashboard/welcome/dismiss", async (ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var settings = await TrackerSetup.EnsureAsync(db, user.GetUserId());
+            if (settings.WelcomeDismissedAt is null)
+            {
+                settings.WelcomeDismissedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
+            return Results.NoContent();
         }).RequireAuthorization();
 
         return app;

@@ -37,14 +37,16 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`) |
-| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target. The first visit to the tracker sets the account up |
-| PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is |
+| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
+| POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
+| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |
+| PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is. `setUp: true` marks the first-time setup saved; left out or false changes nothing |
 | GET | `/api/exercises` | The 80 built-in exercises plus your own, each with its weight step |
 | POST | `/api/exercises` | Adds an exercise of your own. 409, with the existing id, if the name is taken |
 | PUT | `/api/exercises/{id}` | Renames one of your own exercises, or changes its group or equipment |
 | PUT | `/api/exercises/{id}/step` | Gives an exercise its own weight step, or `null` for the default |
 | GET | `/api/workouts` | Your workouts in order, with their exercise names and when you last did each |
+| GET | `/api/workouts/starters` | Push, Pull and Leg day as templates, with their exercises, to start a new workout from. Nothing is saved |
 | GET | `/api/workouts/{id}` | One workout with its exercises |
 | POST | `/api/workouts` | Creates a workout from a name and a list of exercise ids |
 | PUT | `/api/workouts/{id}` | Saves a workout's new name and exercises |
@@ -80,7 +82,7 @@ On Render, every request comes through Cloudflare, so the visitor's address is r
 The gym, bouldering, body weight, the dashboard and the public tracker page are in place. The public place page comes next.
 
 - **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
-- **Workouts:** every account starts with its own Push, Pull and Leg day, made on its first visit (`Data/TrackerSetup.cs`).
+- **Workouts:** a new account starts with none. Push, Pull and Leg day are templates to start one from (`Data/StarterWorkouts.cs`, `GET /api/workouts/starters`). Accounts set up before that were given a copy of each on their first visit, and keep them.
 - **Two ways to log:** live, while you train (a timer runs and you tick sets off), or afterwards, by entering a past date and start time (and how long it took, if you remember), then the sets. The API saves both the same way; a session without an end time is shown without a length.
 - **Sessions:** the phone keeps a session until the server has saved it, and gives it a `clientId`, so a session sent twice is saved once.
 - **Weights:** a dumbbell weight is for one dumbbell, so it counts twice in the volume. Only ticked-off sets count towards volume and records.

@@ -19,6 +19,9 @@ public record WorkoutResponse(int Id, string Name, bool IsStarter, List<WorkoutE
 
 public record WorkoutExerciseResponse(int ExerciseId, string Name, Muscle? Muscle, Equipment Equipment);
 
+// A starter workout to begin a new one from: its name and exercises, the way the edit screen shows them
+public record StarterTemplate(string Name, List<WorkoutExerciseResponse> Exercises);
+
 // The starting point for a new session, filled in from last time. RestSeconds is null
 // when the rest timer is off. Visibility is your default, until you choose at the end.
 public record SessionDraft(int WorkoutId, string Title, Visibility Visibility, int? RestSeconds, List<DraftExercise> Exercises);
@@ -41,8 +44,8 @@ public static class WorkoutEndpoints
     {
         var workoutRoutes = app.MapGroup("/api/workouts").RequireAuthorization();
 
-        // Your workouts, in your order. The first visit also sets up your account
-        // (default settings, and Push, Pull and Leg days).
+        // Your workouts, in your order. The first visit also sets up your account (its default
+        // settings). A new account has none until it makes one.
         workoutRoutes.MapGet("/", async (ClaimsPrincipal user, AppDbContext db) =>
         {
             var userId = user.GetUserId();
@@ -65,6 +68,26 @@ public static class WorkoutEndpoints
 
             return Results.Ok(workouts
                 .Select(w => new WorkoutListItem(w.Id, w.Name, w.IsStarter, w.ExerciseNames, w.LastDoneAt))
+                .ToList());
+        });
+
+        // Push, Pull and Leg day as templates, for "Start from" on a new workout. They're the same for
+        // everyone and nothing is saved here: the workout is yours once you save it (POST above).
+        workoutRoutes.MapGet("/starters", async (AppDbContext db) =>
+        {
+            // The templates name built-in exercises; this finds them, like Eloquent's whereIn()->get()->keyBy('name')
+            var names = StarterWorkouts.All.SelectMany(template => template.Exercises).Distinct().ToList();
+            var exercises = await db.Exercises
+                .Where(e => e.OwnerId == null && names.Contains(e.Name))
+                .ToDictionaryAsync(e => e.Name);
+
+            return Results.Ok(StarterWorkouts.All
+                .Select(template => new StarterTemplate(
+                    template.Name,
+                    template.Exercises
+                        .Select(name => exercises[name])
+                        .Select(e => new WorkoutExerciseResponse(e.Id, e.Name, e.Muscle, e.Equipment))
+                        .ToList()))
                 .ToList());
         });
 
