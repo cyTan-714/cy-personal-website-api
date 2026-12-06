@@ -59,7 +59,10 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // A session in a list: its totals, without the sets or problems. For the gym, VolumeKg is
 // weight × reps over the done sets, with dumbbells counted twice. For bouldering, Sends counts the
 // problems you sent, Flashes the ones sent on the first go, and HardestSend is the hardest grade
-// you sent (null if none).
+// you sent (null if none). RecordCount is how many personal records the session set, by the same rules
+// as its own page: one for each exercise whose best set beat your best from earlier sessions, or one
+// for a bouldering session's first send of a new hardest grade. It's last, and new: the site's older
+// code just doesn't read it.
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -75,7 +78,8 @@ public record SessionListItem(
     int ClimbCount,
     int Sends,
     int Flashes,
-    string? HardestSend);
+    string? HardestSend,
+    int RecordCount);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
@@ -148,7 +152,11 @@ public static class SessionEndpoints
                 .Take(take)
                 .ToListAsync();
 
-            return Results.Ok(sessions.Select(ToListItem).ToList());
+            // The records each one set. The list is newest first, so the first session is the newest on
+            // this page: only your history up to it counts, as later sessions can't change an earlier
+            // one's records.
+            var recordCounts = await RecordCountsAsync(db, userId, sessions.FirstOrDefault()?.StartedAt);
+            return Results.Ok(sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList());
         });
 
         sessionRoutes.MapGet("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
@@ -363,7 +371,7 @@ public static class SessionEndpoints
             .AsSingleQuery();
 
     // A session as a list shows it: its totals, without the sets or problems
-    internal static SessionListItem ToListItem(TrainingSession s) => new(
+    internal static SessionListItem ToListItem(TrainingSession s, int recordCount) => new(
         s.Id,
         s.Type,
         s.Title,
@@ -378,7 +386,26 @@ public static class SessionEndpoints
         s.Climbs.Count,
         Sends(s),
         Flashes(s),
-        HardestSend(s));
+        HardestSend(s),
+        recordCount);
+
+    // How many records each of your sessions set, by session id, among your sessions that started up to
+    // `upTo` (nothing when there's no session to count). Records aren't stored, so they're worked out the
+    // way the dashboard does: one trip through your history (DashboardEndpoints.Records), rather than the
+    // session page's look-up once for every session in the list. Sessions without a record aren't in it.
+    internal static async Task<Dictionary<int, int>> RecordCountsAsync(AppDbContext db, string userId, DateTime? upTo)
+    {
+        if (upTo is not DateTime last)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        var history = await DashboardEndpoints.LoadRowsAsync(
+            db, db.TrainingSessions.Where(s => s.UserId == userId && s.StartedAt <= last));
+        return DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends)
+            .GroupBy(record => record.SessionId)
+            .ToDictionary(group => group.Key, group => group.Count());
+    }
 
     // A gym session's exercises and sets, or a bouldering session's climbs, ready to save.
     // For a new session and for a change to a saved one.

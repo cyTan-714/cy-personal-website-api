@@ -37,7 +37,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions |
+| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`) |
 | GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target. The first visit to the tracker sets the account up |
 | PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is |
 | GET | `/api/exercises` | The 80 built-in exercises plus your own, each with its weight step |
@@ -51,7 +51,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | PUT | `/api/workouts/order` | Puts your workouts in a new order |
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
-| GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals. `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
+| GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals and `recordCount`, how many personal records each one set (for History's PR badge). `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
@@ -93,6 +93,7 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 - **Comments:** you can comment on your own sessions after saving them. Comments from other people come later.
 - **Reviews:** one per person and place, with 1 to 5 stars and an optional text. Reviews show the writer's display name, never their email.
 - **Editing sessions:** a saved session can be changed afterwards, its sets or climbs included. Records aren't stored but worked out each time, so they follow the change.
+- **Records in lists:** each session in `/api/sessions` and the dashboard's recent sessions has `recordCount`, worked out in one trip through your history up to the newest session on the page (`DashboardEndpoints.Records`, the same rules as a session's own page), so a list doesn't look records up one session at a time.
 - **Body weight:** one weigh-in a day, from 20 to 300 kg to one decimal place. A goal is gain, lose or keep, with a target weight and an optional date. The tracker never suggests an amount: it only checks that your target fits the direction. A goal starts from your latest weigh-in; changing only its target or date keeps that start, while switching between gain, lose and keep starts again.
 - **Weekly target and streak:** how many sessions a week you're aiming for (3 to begin with), set in the settings. Your streak is the weeks in a row that reached it. This week joins the streak once it reaches the target, and doesn't break it before Sunday.
 - **Dashboard:** this week's sessions, volume and sends; the streak; body weight; every day with a session in the last 52 weeks, with its minutes (sessions added without a length are counted separately); sends per grade over the last 90 days; your latest personal records; and your recent sessions.

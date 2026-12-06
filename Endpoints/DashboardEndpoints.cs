@@ -125,6 +125,10 @@ public static class DashboardEndpoints
             // What the numbers need from your whole history. The three lists come back in one record,
             // and the brackets unpack it into three variables, like [$a, $b, $c] = ... in PHP.
             var (sessions, sets, sends) = await LoadRowsAsync(db, db.TrainingSessions.Where(s => s.UserId == userId));
+            // Every record you've set, newest first: the latest ten for the records tile, and how many each
+            // recent session set, for its PR badge
+            var records = Records(sessions, sets, sends).ToList();
+            var recordCounts = records.GroupBy(record => record.SessionId).ToDictionary(group => group.Key, group => group.Count());
 
             var recentSessions = await SessionEndpoints.LoadFull(db)
                 .Where(s => s.UserId == userId)
@@ -140,8 +144,8 @@ public static class DashboardEndpoints
                 await WeightEndpoints.LoadSummaryAsync(db, userId),
                 Activity(sessions, today),
                 Pyramid(sends, today),
-                Records(sessions, sets, sends).Take(RecordCount).ToList(),
-                recentSessions.Select(SessionEndpoints.ToListItem).ToList()));
+                records.Take(RecordCount).ToList(),
+                recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList()));
         }).RequireAuthorization();
 
         return app;
