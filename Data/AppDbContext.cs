@@ -53,6 +53,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             users.ToTable("asp_net_users");
             users.HasIndex(user => user.NormalizedEmail).HasDatabaseName("ix_asp_net_users_normalized_email");
             users.HasIndex(user => user.NormalizedUserName).HasDatabaseName("ix_asp_net_users_normalized_user_name");
+            // The database's own default, so accounts that existed before this column get today's
+            // date rather than year 1, which the clean-up of unconfirmed accounts would take as ancient
+            users.Property(user => user.CreatedAt).HasDefaultValueSql("now()");
         });
         builder.Entity<IdentityRole>(roles =>
         {

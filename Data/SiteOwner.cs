@@ -48,6 +48,15 @@ public static class SiteOwner
         {
             await users.AddToRoleAsync(owner, Role);
         }
+
+        // The owner never has to confirm an email or wait for approval, so you can't lock yourself out,
+        // even with a test account made on your computer
+        if (owner is not null && (!owner.EmailConfirmed || owner.ApprovedAt is null))
+        {
+            owner.EmailConfirmed = true;
+            owner.ApprovedAt ??= DateTime.UtcNow;
+            await users.UpdateAsync(owner);
+        }
     }
 
     // The account with the email in Site:OwnerEmail, read like config('site.owner_email') in Laravel

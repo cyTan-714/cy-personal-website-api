@@ -20,10 +20,16 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
 | POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
 | GET | `/api/auth/registration` | `{ "open": true }` or `{ "open": false }`: whether sign-up is open |
-| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`) |
-| POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes |
+| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`). Needs `howYouKnowMe` (up to 500 characters). Emails a link to confirm the address; the account then waits for the owner's approval (see Accounts below) |
+| POST | `/api/auth/confirm-email` | Confirms an email address from the link's `userId` and `token` (204), and tells the owner about the new sign-up. 400 if the link has expired (after a day) or isn't valid |
+| POST | `/api/auth/confirm-email/resend` | Emails a new confirmation link to `email` if it has an unconfirmed account, at most once every 2 minutes. Always 204, so it never tells who has an account |
+| POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes. The right password with an unconfirmed email gives 403 with `"code": "emailNotConfirmed"` |
 | POST | `/api/auth/logout` | Signs out |
-| GET | `/api/auth/me` | The signed-in user's email, display name and `isOwner` (whether they're the site's owner), or 401 |
+| GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner), or 401. Works for accounts still waiting, too |
+| GET | `/api/members` | Owner only. Accounts that confirmed their email: `waiting` (oldest first) and `approved` (most recently approved first), each with its email, display name, `howYouKnowMe`, `createdAt` and `approvedAt` |
+| GET | `/api/members/waiting-count` | Owner only. `{ "count": 2 }`: how many accounts are waiting, for the badge on the Members link |
+| POST | `/api/members/{id}/approve` | Owner only. Lets the account in and emails them (204). Approving twice changes nothing |
+| POST | `/api/members/{id}/reject` | Owner only. Deletes a waiting account, without an email (204). 409 for an approved account |
 | POST | `/api/events` | Records a page view or a click, e.g. `{ "name": "page_view", "path": "/projects" }`. Only known event names; limited to 120 a minute. Bots and the owner's own visits aren't counted |
 | GET | `/api/stats?days=30` | Visits and page views per day, top pages, referrers, clicks and the latest visits with their shortened IP addresses. Owner only: 401 signed out, 403 for any other account |
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
@@ -116,6 +122,20 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 - **Your computer:** `dotnet user-secrets set "Site:OwnerEmail" "<your email>"`. User secrets win over `appsettings.Development.json`.
 
 The role travels in the login cookie, so after it's first given, sign out and back in once. An account created after the API started gets the role at the next start. An email isn't a password, but it is half of a sign-in, so yours stays out of the repo too.
+
+`Site:Url` is the website's address, for the links in emails: `https://tancheeyang.com` in `appsettings.json`, and `http://localhost:5173` in `appsettings.Development.json`.
+
+## Accounts
+
+Signing up takes three steps before someone counts as a member:
+
+1. **Sign up** with an email, a password, a display name and "How do you know me?".
+2. **Confirm the email** from the link the API sends. Until then, signing in answers 403 with `emailNotConfirmed`, and the site can ask for a new link. Accounts that never confirm are deleted after 7 days (`Services/UnconfirmedAccountCleanup.cs`), so the email can sign up again.
+3. **Wait for the owner.** Confirming emails the owner (`Site:OwnerEmail`). A waiting account can sign in, but every tracker endpoint answers 403 and pages that show other people's sessions treat it as a visitor (`Data/MemberApproval.cs`). The owner approves it, which emails the person, or rejects it, which deletes it without an email.
+
+The owner never has to confirm or wait: the API marks that account confirmed and approved each time it starts. Accounts made before approval existed were all marked confirmed and approved by the migration that added it.
+
+**Emails** go through `IMailer` (`Services/Mailer.cs`), and their text is in `Services/Emails.cs`. For now they're only written to the log: in full on your computer, so you can click the links from the console, and only the subject on Render.
 
 Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
 

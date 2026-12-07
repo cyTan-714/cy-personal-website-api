@@ -3,8 +3,8 @@ using CyPersonalWebsite.Api.Data;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
-// Who's looking at someone else's sessions. A member is anyone signed in to the site (once sign-up
-// opens, only people the owner lets in); a visitor is everyone else.
+// Who's looking at someone else's sessions. A member is anyone signed in whose account the owner has
+// approved; a visitor is everyone else, an account still waiting for approval included.
 public enum Viewer
 {
     Visitor,
@@ -24,10 +24,13 @@ public enum Viewer
 // show you all of yours. Like a Laravel policy, written once and used by every page.
 public static class SessionAccess
 {
-    // Who's looking: a member when a login cookie came along, a visitor otherwise. asVisitor lets a
-    // member see a page the way visitors do, to check what's public.
+    // Who's looking: a member when an approved account's login cookie came along, a visitor otherwise.
+    // These pages answer everyone, so a waiting account isn't turned away, it just sees what visitors
+    // see. asVisitor lets a member see a page the way visitors do, to check what's public.
     public static Viewer ViewerOf(ClaimsPrincipal user, bool asVisitor = false) =>
-        user.FindUserId() is not null && !asVisitor ? Viewer.Member : Viewer.Visitor;
+        user.FindUserId() is not null && !MemberApproval.IsPending(user) && !asVisitor
+            ? Viewer.Member
+            : Viewer.Visitor;
 
     // The sessions this viewer may see, like a Laravel query scope: ->visibleTo($viewer). Each level is
     // named, rather than "anything but private", so a level added later stays off every page until

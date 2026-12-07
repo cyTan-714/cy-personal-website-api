@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Endpoints;
 using CyPersonalWebsite.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -55,8 +56,16 @@ builder.Services
         // 5 wrong passwords in a row lock the account for 5 minutes
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+
+        // Left off on purpose: the login endpoint checks for a confirmed email itself, after the
+        // password, so it never tells a stranger that an email has an unconfirmed account
+        options.SignIn.RequireConfirmedEmail = false;
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    // Makes the one-time tokens in email links (confirm your email, and later reset your password)
+    .AddDefaultTokenProviders()
+    // Adds the "pending" claim to the login cookie of accounts waiting for approval (Data/MemberApproval.cs)
+    .AddClaimsPrincipalFactory<MemberClaimsFactory>();
 
 // Signing in gives the browser a cookie, which it then sends with every request
 builder.Services.ConfigureApplicationCookie(options =>
@@ -98,8 +107,19 @@ builder.Services
 // The "Owner" policy lets only the site's owner in: the account with the Owner role (see
 // Data/SiteOwner.cs). An endpoint asks for it with RequireAuthorization(SiteOwner.Policy), a bit
 // like a Laravel gate used as middleware, ->middleware('can:owner').
+//
+// The default policy, used by every plain RequireAuthorization(), asks for an approved account: signed
+// in and not waiting for the owner (see Data/MemberApproval.cs). A waiting account gets 403 everywhere
+// except the endpoints that ask for the SignedIn policy instead, like /api/auth/me.
 builder.Services.AddAuthorization(options =>
-    options.AddPolicy(SiteOwner.Policy, policy => policy.RequireRole(SiteOwner.Role)));
+{
+    options.DefaultPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => !MemberApproval.IsPending(context.User))
+        .Build();
+    options.AddPolicy(MemberApproval.SignedInPolicy, policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(SiteOwner.Policy, policy => policy.RequireRole(SiteOwner.Role));
+});
 
 // Rate limits, a bit like Laravel's throttle middleware. Extra requests get 429.
 builder.Services.AddRateLimiter(options =>
@@ -140,6 +160,11 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Clears visitors' shortened IP addresses after 60 days (see Services/VisitorIpCleanup.cs)
 builder.Services.AddHostedService<VisitorIpCleanup>();
+// Deletes accounts that didn't confirm their email within a week (see Services/UnconfirmedAccountCleanup.cs)
+builder.Services.AddHostedService<UnconfirmedAccountCleanup>();
+
+// Emails go to the log for now (Services/Mailer.cs). Resend takes over once it's set up.
+builder.Services.AddSingleton<IMailer, LogMailer>();
 
 builder.Services.AddOpenApi();
 
@@ -182,6 +207,8 @@ app.MapGet("/", () => "My API is running");
 app.MapPingEndpoints();
 app.MapAuthEndpoints();
 app.MapStatsEndpoints();
+// The owner's Members page: approving or rejecting sign-ups
+app.MapMemberEndpoints();
 // The exercise tracker. Every one of these needs you signed in.
 app.MapExerciseEndpoints();
 app.MapWorkoutEndpoints();
