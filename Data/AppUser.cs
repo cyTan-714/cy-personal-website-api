@@ -1,11 +1,31 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 
 namespace CyPersonalWebsite.Api.Data;
 
-// A user account. IdentityUser already has Email, PasswordHash, the lockout
+// A user account. IdentityUser already has Email, PasswordHash, EmailConfirmed, the lockout
 // fields and more, a bit like Laravel's User model. We only add what's missing.
+//
+// Getting in takes two steps (see Data/MemberApproval.cs): confirm your email address, then wait
+// for the owner to approve you. Until both are done, the account can't see anything members see.
 public class AppUser : IdentityUser
 {
     // The name the site shows, such as "Chee Yang"
     public string? DisplayName { get; set; }
+
+    // What the person wrote in "How do you know me?" when signing up, for the owner to read before
+    // approving. Empty for accounts made before sign-up asked.
+    [MaxLength(MemberApproval.HowYouKnowMeMaxLength)]
+    public string? HowYouKnowMe { get; set; }
+
+    // When the owner let this account in; null while it's waiting. Accounts made before approval
+    // existed were all marked approved by the migration that added this.
+    public DateTime? ApprovedAt { get; set; }
+
+    // When the account was made, in UTC. Accounts that never confirm their email are deleted a week
+    // later (see Services/UnconfirmedAccountCleanup.cs).
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    // When the last confirmation email went out, so asking again and again can't flood someone's inbox
+    public DateTime? ConfirmationSentAt { get; set; }
 }

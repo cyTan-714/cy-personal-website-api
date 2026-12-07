@@ -19,11 +19,12 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/registration
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
 Content-Type: application/json
 
-{ "email": "test@example.com", "password": "test-password-123", "displayName": "Test" }
+{ "email": "test@example.com", "password": "test-password-123", "displayName": "Test", "howYouKnowMe": "It's me" }
 
 ###
 
-# Sign in
+# Sign in. The test account is the owner on your computer, so the API confirms and approves it when
+# it starts: if you've only just signed up, restart the API first.
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
 Content-Type: application/json
 
@@ -41,6 +42,98 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
 # Visitor stats for the last 7 days. Only the owner can read them (the test account, signed in
 # above). recentVisits lists the latest visits, each with its shortened IP address.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
+
+###
+
+# ---------- A new member: sign up, confirm, wait, get approved ----------
+
+# 1. A friend signs up. The API writes the confirmation email to its console: copy the user and
+#    token from the link in it.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "friend@example.com", "password": "friend-password-123", "displayName": "Friend", "howYouKnowMe": "We climb together at BUMP" }
+
+###
+
+# 2. Signing in before confirming: 403 with "code": "emailNotConfirmed"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "friend@example.com", "password": "friend-password-123" }
+
+###
+
+# A new link, if the first one is lost (204 either way; at most one every 2 minutes)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/confirm-email/resend
+Content-Type: application/json
+
+{ "email": "friend@example.com" }
+
+###
+
+# 3. Confirm, with the user and token from the link. The console then shows the "New sign-up" email
+#    to the owner.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/confirm-email
+Content-Type: application/json
+
+{ "userId": "paste-the-user-from-the-link", "token": "paste-the-token-from-the-link" }
+
+###
+
+# 4. Sign in again (works now), then ask who is signed in: "approved": false
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "friend@example.com", "password": "friend-password-123" }
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# While waiting, the tracker answers 403
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+# 5. As the owner (sign in as test@example.com above): who's waiting?
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/members
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/members/waiting-count
+
+###
+
+# Let them in (the console shows the "You're in" email), or turn them away (deletes the account).
+# Paste the friend's id from /api/members.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/members/paste-the-id/approve
+
+###
+
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/members/paste-the-id/reject
+
+###
+
+# ---------- Forgot password ----------
+
+# 1. Ask for a reset link (204 either way; at most one every 2 minutes). The console shows the email:
+#    copy the user and token from the link in it.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "friend@example.com" }
+
+###
+
+# 2. Choose a new password. A password under 10 characters gives 400 with "errors"; the same link a
+#    second time gives 400 with "detail". The console shows the "Your password was changed" email.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/reset-password
+Content-Type: application/json
+
+{ "userId": "paste-the-user-from-the-link", "token": "paste-the-token-from-the-link", "password": "friend-new-password-123" }
 
 ###
 

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Endpoints;
 using CyPersonalWebsite.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -55,8 +56,20 @@ builder.Services
         // 5 wrong passwords in a row lock the account for 5 minutes
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+
+        // Left off on purpose: the login endpoint checks for a confirmed email itself, after the
+        // password, so it never tells a stranger that an email has an unconfirmed account
+        options.SignIn.RequireConfirmedEmail = false;
+
+        // Password reset links use their own provider, so they last an hour instead of a day
+        options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
     })
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    // Makes the one-time tokens in email links (confirm your email, and later reset your password)
+    .AddDefaultTokenProviders()
+    .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName)
+    // Adds the "pending" claim to the login cookie of accounts waiting for approval (Data/MemberApproval.cs)
+    .AddClaimsPrincipalFactory<MemberClaimsFactory>();
 
 // Signing in gives the browser a cookie, which it then sends with every request
 builder.Services.ConfigureApplicationCookie(options =>
@@ -87,6 +100,14 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
+// How often a login cookie is checked against its account, like Laravel's AuthenticateSession
+// middleware. Changing the password (or the Owner role) renews the account's security stamp, and a
+// cookie with the old one stops working at its next check. Identity's default is 30 minutes; 5 means a
+// password reset signs out other devices within a few minutes, for one small database read per
+// signed-in person every 5 minutes.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(5));
+
 // The keys that protect the login cookie are kept in the database. Otherwise they'd
 // be lost each time Render restarts the free server, and everyone would be signed out.
 // (Laravel's APP_KEY plays the same role: change it and every session breaks.)
@@ -98,8 +119,19 @@ builder.Services
 // The "Owner" policy lets only the site's owner in: the account with the Owner role (see
 // Data/SiteOwner.cs). An endpoint asks for it with RequireAuthorization(SiteOwner.Policy), a bit
 // like a Laravel gate used as middleware, ->middleware('can:owner').
+//
+// The default policy, used by every plain RequireAuthorization(), asks for an approved account: signed
+// in and not waiting for the owner (see Data/MemberApproval.cs). A waiting account gets 403 everywhere
+// except the endpoints that ask for the SignedIn policy instead, like /api/auth/me.
 builder.Services.AddAuthorization(options =>
-    options.AddPolicy(SiteOwner.Policy, policy => policy.RequireRole(SiteOwner.Role)));
+{
+    options.DefaultPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => !MemberApproval.IsPending(context.User))
+        .Build();
+    options.AddPolicy(MemberApproval.SignedInPolicy, policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(SiteOwner.Policy, policy => policy.RequireRole(SiteOwner.Role));
+});
 
 // Rate limits, a bit like Laravel's throttle middleware. Extra requests get 429.
 builder.Services.AddRateLimiter(options =>
@@ -140,6 +172,28 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Clears visitors' shortened IP addresses after 60 days (see Services/VisitorIpCleanup.cs)
 builder.Services.AddHostedService<VisitorIpCleanup>();
+// Deletes accounts that didn't confirm their email within a week (see Services/UnconfirmedAccountCleanup.cs)
+builder.Services.AddHostedService<UnconfirmedAccountCleanup>();
+
+// Emails go through Resend when there's an API key (Services/ResendMailer.cs), and to the log when
+// there isn't (Services/Mailer.cs), like switching MAIL_MAILER between resend and log in Laravel's .env.
+var resend = builder.Configuration.GetSection(ResendOptions.Section).Get<ResendOptions>() ?? new ResendOptions();
+if (!string.IsNullOrWhiteSpace(resend.ApiKey))
+{
+    if (string.IsNullOrWhiteSpace(resend.From))
+    {
+        throw new InvalidOperationException("Resend:From is empty. Set the sender, such as \"Name <no-reply@your-domain>\".");
+    }
+    builder.Services.AddSingleton(resend);
+    builder.Services.AddHttpClient<IMailer, ResendMailer>(http => ResendMailer.Configure(http, resend));
+}
+else
+{
+    builder.Services.AddSingleton<IMailer, LogMailer>();
+}
+
+// A small in-memory cache, like Laravel's 'array' cache store. Password reset uses it to space out emails.
+builder.Services.AddMemoryCache();
 
 builder.Services.AddOpenApi();
 
@@ -181,7 +235,11 @@ app.MapGet("/", () => "My API is running");
 // The other endpoints live in the Endpoints folder, like routes files in Laravel
 app.MapPingEndpoints();
 app.MapAuthEndpoints();
+// Forgot password: a reset link by email, then a new password
+app.MapPasswordResetEndpoints();
 app.MapStatsEndpoints();
+// The owner's Members page: approving or rejecting sign-ups
+app.MapMemberEndpoints();
 // The exercise tracker. Every one of these needs you signed in.
 app.MapExerciseEndpoints();
 app.MapWorkoutEndpoints();
