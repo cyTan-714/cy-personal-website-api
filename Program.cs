@@ -60,10 +60,14 @@ builder.Services
         // Left off on purpose: the login endpoint checks for a confirmed email itself, after the
         // password, so it never tells a stranger that an email has an unconfirmed account
         options.SignIn.RequireConfirmedEmail = false;
+
+        // Password reset links use their own provider, so they last an hour instead of a day
+        options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
     })
     .AddEntityFrameworkStores<AppDbContext>()
     // Makes the one-time tokens in email links (confirm your email, and later reset your password)
     .AddDefaultTokenProviders()
+    .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName)
     // Adds the "pending" claim to the login cookie of accounts waiting for approval (Data/MemberApproval.cs)
     .AddClaimsPrincipalFactory<MemberClaimsFactory>();
 
@@ -95,6 +99,14 @@ builder.Services.ConfigureApplicationCookie(options =>
         return Task.CompletedTask;
     };
 });
+
+// How often a login cookie is checked against its account, like Laravel's AuthenticateSession
+// middleware. Changing the password (or the Owner role) renews the account's security stamp, and a
+// cookie with the old one stops working at its next check. Identity's default is 30 minutes; 5 means a
+// password reset signs out other devices within a few minutes, for one small database read per
+// signed-in person every 5 minutes.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(5));
 
 // The keys that protect the login cookie are kept in the database. Otherwise they'd
 // be lost each time Render restarts the free server, and everyone would be signed out.
@@ -166,6 +178,9 @@ builder.Services.AddHostedService<UnconfirmedAccountCleanup>();
 // Emails go to the log for now (Services/Mailer.cs). Resend takes over once it's set up.
 builder.Services.AddSingleton<IMailer, LogMailer>();
 
+// A small in-memory cache, like Laravel's 'array' cache store. Password reset uses it to space out emails.
+builder.Services.AddMemoryCache();
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -206,6 +221,8 @@ app.MapGet("/", () => "My API is running");
 // The other endpoints live in the Endpoints folder, like routes files in Laravel
 app.MapPingEndpoints();
 app.MapAuthEndpoints();
+// Forgot password: a reset link by email, then a new password
+app.MapPasswordResetEndpoints();
 app.MapStatsEndpoints();
 // The owner's Members page: approving or rejecting sign-ups
 app.MapMemberEndpoints();

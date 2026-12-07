@@ -24,6 +24,8 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | POST | `/api/auth/confirm-email` | Confirms an email address from the link's `userId` and `token` (204), and tells the owner about the new sign-up. 400 if the link has expired (after a day) or isn't valid |
 | POST | `/api/auth/confirm-email/resend` | Emails a new confirmation link to `email` if it has an unconfirmed account, at most once every 2 minutes. Always 204, so it never tells who has an account |
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes. The right password with an unconfirmed email gives 403 with `"code": "emailNotConfirmed"` |
+| POST | `/api/auth/forgot-password` | Emails a link to reset the password of `email`, if it has a confirmed account; at most once every 2 minutes. Always 204, so it never tells who has an account |
+| POST | `/api/auth/reset-password` | Sets a new `password` from the link's `userId` and `token` (204), lifts a lockout, signs the account out elsewhere and emails them that it changed. 400 with `detail` if the link has expired (after an hour) or was used; 400 with `errors` if the password breaks a rule |
 | POST | `/api/auth/logout` | Signs out |
 | GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner), or 401. Works for accounts still waiting, too |
 | GET | `/api/members` | Owner only. Accounts that confirmed their email: `waiting` (oldest first) and `approved` (most recently approved first), each with its email, display name, `howYouKnowMe`, `createdAt` and `approvedAt` |
@@ -132,6 +134,8 @@ Signing up takes three steps before someone counts as a member:
 1. **Sign up** with an email, a password, a display name and "How do you know me?".
 2. **Confirm the email** from the link the API sends. Until then, signing in answers 403 with `emailNotConfirmed`, and the site can ask for a new link. Accounts that never confirm are deleted after 7 days (`Services/UnconfirmedAccountCleanup.cs`), so the email can sign up again.
 3. **Wait for the owner.** Confirming emails the owner (`Site:OwnerEmail`). A waiting account can sign in, but every tracker endpoint answers 403 and pages that show other people's sessions treat it as a visitor (`Data/MemberApproval.cs`). The owner approves it, which emails the person, or rejects it, which deletes it without an email.
+
+**Forgot password:** `/api/auth/forgot-password` emails a link that works for an hour and only once (`Data/PasswordResetTokens.cs`). Setting the new password changes the account's security stamp, so its other sign-ins stop working within 5 minutes: Identity checks each login cookie against its account that often (`SecurityStampValidatorOptions` in `Program.cs`).
 
 The owner never has to confirm or wait: the API marks that account confirmed and approved each time it starts. Accounts made before approval existed were all marked confirmed and approved by the migration that added it.
 

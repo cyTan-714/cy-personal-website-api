@@ -33,7 +33,7 @@ public static class MemberApproval
 
 // Builds what goes in the login cookie when someone signs in. Identity's own factory adds the user's
 // id, email and roles; this adds the pending claim while the account waits for approval. Identity
-// rebuilds the cookie every 30 minutes, and /api/auth/me does it straight away once the account is
+// rebuilds the cookie every 5 minutes (see Program.cs), and /api/auth/me does it straight away once the account is
 // approved, so the claim doesn't linger.
 public class MemberClaimsFactory(
     UserManager<AppUser> users,

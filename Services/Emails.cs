@@ -1,4 +1,6 @@
+using System.Text;
 using CyPersonalWebsite.Api.Data;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace CyPersonalWebsite.Api.Services;
 
@@ -48,6 +50,37 @@ public static class Emails
         {link}
         """);
 
+    // Sent when someone asks to reset a forgotten password
+    public static Email PasswordReset(AppUser user, string link) => new(
+        user.Email ?? "",
+        "Reset your password",
+        $"""
+        Hi {NameOf(user)},
+
+        Someone asked to reset the password for your account on tancheeyang.com. Open this link to choose
+        a new one:
+
+        {link}
+
+        The link works for an hour, and only once. If you didn't ask, ignore this email: your password
+        stays as it is.
+        """);
+
+    // Sent after the password was reset, so a reset nobody asked for doesn't go unnoticed
+    public static Email PasswordChanged(AppUser user, string link) => new(
+        user.Email ?? "",
+        "Your password was changed",
+        $"""
+        Hi {NameOf(user)},
+
+        The password for your account on tancheeyang.com was just changed. Anywhere else you were signed
+        in will be signed out within a few minutes.
+
+        If that wasn't you, reset it again straight away from the sign-in page:
+
+        {link}
+        """);
+
     private static string NameOf(AppUser user) =>
         string.IsNullOrWhiteSpace(user.DisplayName) ? "there" : user.DisplayName;
 }
@@ -63,5 +96,29 @@ public static class SiteLinks
             throw new InvalidOperationException("Site:Url isn't set, so emails can't link back to the website.");
         }
         return siteUrl.TrimEnd('/') + pathAndQuery;
+    }
+}
+
+// Identity's tokens have characters like + and / that links mangle, so links carry them in a link-safe
+// form (base64url), and the endpoints turn them back
+public static class LinkTokens
+{
+    public static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
+    // The token, or null when what came back isn't a link-safe token at all
+    public static string? Decode(string? linkToken)
+    {
+        if (string.IsNullOrEmpty(linkToken))
+        {
+            return null;
+        }
+        try
+        {
+            return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(linkToken));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 }

@@ -34,7 +34,7 @@ public static class SiteOwner
         var owner = await FindAsync(users, config);
 
         // Anyone else with the role loses it, so changing the setting moves the role. A new security
-        // stamp ends their sign-in within 30 minutes, so their login cookie stops carrying the role.
+        // stamp ends their sign-in within 5 minutes, so their login cookie stops carrying the role.
         foreach (var user in await users.GetUsersInRoleAsync(Role))
         {
             if (user.Id != owner?.Id)

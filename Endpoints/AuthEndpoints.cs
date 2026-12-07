@@ -1,9 +1,7 @@
 using System.Security.Claims;
-using System.Text;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Services;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.WebUtilities;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
@@ -102,14 +100,9 @@ public static class AuthEndpoints
                 return Results.NoContent();
             }
 
-            // Identity's tokens have characters like + and / that links mangle, so the email carries
-            // them in a link-safe form (see SendConfirmationAsync); this turns them back
-            string token;
-            try
-            {
-                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(request.Token));
-            }
-            catch (FormatException)
+            // The email carries the token in a link-safe form (see SendConfirmationAsync)
+            var token = LinkTokens.Decode(request.Token);
+            if (token is null)
             {
                 return InvalidLink();
             }
@@ -209,7 +202,7 @@ public static class AuthEndpoints
             }
 
             // The owner approved this account since its login cookie was made: make a fresh cookie
-            // without the pending claim, so the tracker opens now rather than within 30 minutes
+            // without the pending claim, so the tracker opens now rather than within 5 minutes
             var approved = user.ApprovedAt is not null;
             if (approved && MemberApproval.IsPending(principal))
             {
@@ -230,8 +223,7 @@ public static class AuthEndpoints
     private static async Task SendConfirmationAsync(AppUser user, UserManager<AppUser> users, IMailer mailer, IConfiguration config)
     {
         var token = await users.GenerateEmailConfirmationTokenAsync(user);
-        var linkSafeToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-        var link = SiteLinks.To(config, $"/confirm-email?user={Uri.EscapeDataString(user.Id)}&token={linkSafeToken}");
+        var link = SiteLinks.To(config, $"/confirm-email?user={Uri.EscapeDataString(user.Id)}&token={LinkTokens.Encode(token)}");
 
         await mailer.SendAsync(Emails.ConfirmEmail(user, link));
 
