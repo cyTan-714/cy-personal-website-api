@@ -20,13 +20,14 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
 | POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
 | GET | `/api/auth/registration` | `{ "open": true }` or `{ "open": false }`: whether sign-up is open |
-| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`). Needs `howYouKnowMe` (up to 500 characters). Emails a link to confirm the address; the account then waits for the owner's approval (see Accounts below) |
+| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`). Needs `howYouKnowMe` (up to 500 characters); `displayName` is optional, up to 40 characters, without @. Emails a link to confirm the address; the account then waits for the owner's approval (see Accounts below). An email that already has an account gets the same 200 answer, and the address's owner gets an email instead, so sign-up never tells who has an account |
 | POST | `/api/auth/confirm-email` | Confirms an email address from the link's `userId` and `token` (204), and tells the owner about the new sign-up. 400 if the link has expired (after a day) or isn't valid |
 | POST | `/api/auth/confirm-email/resend` | Emails a new confirmation link to `email` if it has an unconfirmed account, at most once every 2 minutes. Always 204, so it never tells who has an account |
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes. The right password with an unconfirmed email gives 403 with `"code": "emailNotConfirmed"` |
 | POST | `/api/auth/forgot-password` | Emails a link to reset the password of `email`, if it has a confirmed account; at most once every 2 minutes. Always 204, so it never tells who has an account |
 | POST | `/api/auth/reset-password` | Sets a new `password` from the link's `userId` and `token` (204), lifts a lockout, signs the account out elsewhere and emails them that it changed. 400 with `detail` if the link has expired (after an hour) or was used; 400 with `errors` if the password breaks a rule |
 | POST | `/api/auth/logout` | Signs out |
+| PUT | `/api/auth/display-name` | Changes or clears (`null` or blank) your display name, the name other people see on your public sessions and reviews. Up to 40 characters, without @. Answers like `/api/auth/me`. Works for accounts still waiting, too |
 | GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner), or 401. Works for accounts still waiting, too |
 | GET | `/api/members` | Owner only. Accounts that confirmed their email: `waiting` (oldest first) and `approved` (most recently approved first), each with its email, display name, `howYouKnowMe`, `createdAt` and `approvedAt` |
 | GET | `/api/members/waiting-count` | Owner only. `{ "count": 2 }`: how many accounts are waiting, for the badge on the Members link |
@@ -136,6 +137,8 @@ Signing up takes three steps before someone counts as a member:
 3. **Wait for the owner.** Confirming emails the owner (`Site:OwnerEmail`). A waiting account can sign in, but every tracker endpoint answers 403 and pages that show other people's sessions treat it as a visitor (`Data/MemberApproval.cs`). The owner approves it, which emails the person, or rejects it, which deletes it without an email.
 
 **Forgot password:** `/api/auth/forgot-password` emails a link that works for an hour and only once (`Data/PasswordResetTokens.cs`). Setting the new password changes the account's security stamp, so its other sign-ins stop working within 5 minutes: Identity checks each login cookie against its account that often (`SecurityStampValidatorOptions` in `Program.cs`).
+
+**Privacy:** a member's email (which is also their Identity user name) is never shown to visitors or other members. Only `/api/auth/me` (your own) and the owner's `/api/members` return it; everything other people see shows the display name, which can't contain @ (`Data/DisplayNames.cs`). No endpoint tells a stranger whether an email has an account: signing up with a taken email answers like a new one, and the account's owner gets an email instead (their confirmation link again if it isn't confirmed yet, or "You already have an account" with links to sign in and reset the password). The full rule is in CLAUDE.md.
 
 The owner never has to confirm or wait: the API marks that account confirmed and approved each time it starts. Accounts made before approval existed were all marked confirmed and approved by the migration that added it.
 

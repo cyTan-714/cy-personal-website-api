@@ -2,6 +2,7 @@ using System.Security.Claims;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
@@ -13,6 +14,9 @@ public record LoginRequest(string? Email, string? Password);
 // What the site sends from the link in the confirmation email, and to ask for a new link
 public record ConfirmEmailRequest(string? UserId, string? Token);
 public record ResendConfirmationRequest(string? Email);
+
+// A new display name, or null (or blank) to clear it
+public record DisplayNameRequest(string? DisplayName);
 
 // What the API sends back about a user. Never the password hash. IsOwner says the account has the
 // Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats. Approved is
@@ -38,7 +42,11 @@ public static class AuthEndpoints
 
         // Sign up. Closed unless the Auth:AllowRegistration setting is true. The new account can't sign
         // in until it confirms its email, and can't see anything until the owner approves it.
-        auth.MapPost("/register", async (RegisterRequest request, UserManager<AppUser> users, IMailer mailer, IConfiguration config) =>
+        //
+        // An email that already has an account gets the same answer as a new one, so nobody can use
+        // sign-up to find out who has an account (see "Member privacy" in CLAUDE.md). Only the person
+        // who owns that address hears about it, by email (TellExistingAccountAsync below).
+        auth.MapPost("/register", async (RegisterRequest request, UserManager<AppUser> users, IMailer mailer, IMemoryCache recent, IConfiguration config) =>
         {
             if (!config.GetValue<bool>("Auth:AllowRegistration"))
             {
@@ -62,26 +70,45 @@ public static class AuthEndpoints
                 });
             }
 
+            // Optional, but never an email address, since other people see it (Data/DisplayNames.cs)
+            var (displayName, nameError) = DisplayNames.Clean(request.DisplayName);
+            if (nameError is not null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["DisplayName"] = [nameError],
+                });
+            }
+
             var user = new AppUser
             {
                 UserName = request.Email,
                 Email = request.Email,
-                DisplayName = request.DisplayName,
+                DisplayName = displayName,
                 HowYouKnowMe = howYouKnowMe,
                 CreatedAt = DateTime.UtcNow,
             };
 
-            // Checks the email and password rules, hashes the password, then saves the user
+            // Identity checks the password rules first, and only then the email (its format, then
+            // whether it's taken), so a weak password gets the same error whether the email is free or
+            // not. Then it hashes the password and saves the user.
             var result = await users.CreateAsync(user, request.Password);
-            if (!result.Succeeded)
+            if (result.Succeeded)
+            {
+                await SendConfirmationAsync(user, users, mailer, config);
+            }
+            else if (result.Errors.All(IsEmailTaken))
+            {
+                await TellExistingAccountAsync(request.Email, users, mailer, recent, config);
+            }
+            else
             {
                 return Results.ValidationProblem(ToErrors(result));
             }
 
-            await SendConfirmationAsync(user, users, mailer, config);
-
-            // A new account isn't the owner yet: the role is given when the API starts
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, IsOwner: false, Approved: false));
+            // The same answer for a new email and a taken one: what the person sent, with no account
+            // details. A new account isn't the owner yet: the role is given when the API starts.
+            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false));
         }).RequireRateLimiting("auth");
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
@@ -215,17 +242,88 @@ public static class AuthEndpoints
             return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, approved || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
+        // Change or clear your display name: the name other people see on your public sessions,
+        // reviews and share cards. null or blank clears it, and those pages say "A member" instead.
+        // Answers like /me, so the site can update who's signed in. Waiting accounts can do it too.
+        auth.MapPut("/display-name", async (DisplayNameRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var (displayName, error) = DisplayNames.Clean(request.DisplayName);
+            if (error is not null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["DisplayName"] = [error],
+                });
+            }
+
+            user.DisplayName = displayName;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                return Results.ValidationProblem(ToErrors(result));
+            }
+
+            var isOwner = principal.IsInRole(SiteOwner.Role);
+            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner));
+        }).RequireAuthorization(MemberApproval.SignedInPolicy);
+
         return app;
     }
 
+    // Identity's two "taken" errors. The user name is the email too, so a taken email gives both.
+    private static bool IsEmailTaken(IdentityError error) =>
+        error.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName);
+
+    // Someone signed up with an email that already has an account. Nothing about that account
+    // changes, and only the address's owner hears about it: an unconfirmed account gets its
+    // confirmation link again, a confirmed one an email with links to sign in and reset the
+    // password. At most one email every 2 minutes, like the others, so this can't flood an inbox.
+    private static async Task TellExistingAccountAsync(
+        string email, UserManager<AppUser> users, IMailer mailer, IMemoryCache recent, IConfiguration config)
+    {
+        var user = await users.FindByEmailAsync(email);
+        if (user is null)
+        {
+            return;
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            var waitedLongEnough = user.ConfirmationSentAt is null || user.ConfirmationSentAt < DateTime.UtcNow - ResendWait;
+            if (waitedLongEnough)
+            {
+                await SendConfirmationAsync(user, users, mailer, config, signedUpAgain: true);
+            }
+            return;
+        }
+
+        // Remembered in memory, like the password reset emails: a restart forgets it, which is fine
+        var cacheKey = $"already-signed-up:{user.Id}";
+        if (recent.TryGetValue(cacheKey, out _))
+        {
+            return;
+        }
+        recent.Set(cacheKey, true, ResendWait);
+        await mailer.SendAsync(Emails.AlreadySignedUp(
+            user, SiteLinks.To(config, "/sign-in"), SiteLinks.To(config, "/forgot-password")));
+    }
+
     // Emails a link to the site's /confirm-email page, carrying the account's id and a token that
-    // proves the email reached its owner. Tokens work for a day (Identity's default).
-    private static async Task SendConfirmationAsync(AppUser user, UserManager<AppUser> users, IMailer mailer, IConfiguration config)
+    // proves the email reached its owner. Tokens work for a day (Identity's default). signedUpAgain:
+    // someone signed up again with the address of an account that's still unconfirmed.
+    private static async Task SendConfirmationAsync(
+        AppUser user, UserManager<AppUser> users, IMailer mailer, IConfiguration config, bool signedUpAgain = false)
     {
         var token = await users.GenerateEmailConfirmationTokenAsync(user);
         var link = SiteLinks.To(config, $"/confirm-email?user={Uri.EscapeDataString(user.Id)}&token={LinkTokens.Encode(token)}");
 
-        await mailer.SendAsync(Emails.ConfirmEmail(user, link));
+        await mailer.SendAsync(signedUpAgain ? Emails.ConfirmEmailAgain(user, link) : Emails.ConfirmEmail(user, link));
 
         user.ConfirmationSentAt = DateTime.UtcNow;
         await users.UpdateAsync(user);

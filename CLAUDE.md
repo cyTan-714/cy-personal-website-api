@@ -16,3 +16,12 @@ The API for my personal site and its exercise tracker: ASP.NET Core minimal APIs
 - Design for many members, not just the site's owner (me).
 - Keep each file's line endings as they are (CRLF).
 - Update the README's endpoint table when an endpoint changes.
+
+## Member privacy: a MUST rule
+- Never show a member's email address to anyone but the site's owner and the member themself, and never let anyone else find it out. Visitors and other members must not see it, receive it or be able to guess it: not in an API response, a page, a share card, an error message, a log anyone else can read, or an email to someone else.
+- The username is the email (Identity's UserName), so this rule covers it too.
+- Only two places may return an email: GET /api/auth/me (your own account) and the owner-only /api/members endpoints. Anywhere else that shows a person uses their display name, or nothing ("A member" on the site), never their email, username or anything made from the email (such as the part before the @).
+- Never put a whole AppUser, or its Email or UserName, in a response other people get. Select only the fields you need, the way PlaceSessionEndpoints selects just Id and DisplayName.
+- No endpoint may tell a stranger whether an email has an account. Sign-up, sign-in, confirmation and password reset all answer the same either way; only the address's owner hears about it, by email.
+- Display names can't contain @ (Data/DisplayNames.cs), so nobody shows their email by mistake. Future handles (/u/handle) are chosen by the member, never made from their email.
+- Check this rule in every part that touches accounts, users or anything other people can see.

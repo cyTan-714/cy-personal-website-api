@@ -23,6 +23,45 @@ public static class Emails
         If you didn't sign up, ignore this email and the account will be deleted in a week.
         """);
 
+    // Sent when someone signs up again with the address of an account that isn't confirmed yet. The
+    // second sign-up changes nothing, so the password is still the one chosen the first time.
+    public static Email ConfirmEmailAgain(AppUser user, string link) => new(
+        user.Email ?? "",
+        "Confirm your email address",
+        $"""
+        Hi {NameOf(user)},
+
+        Someone just signed up to tancheeyang.com with this email address, which already has an account
+        waiting to be confirmed. Open this link to confirm it:
+
+        {link}
+
+        The link works for a day. Your password is the one you chose the first time you signed up. If
+        you don't remember it, confirm first, then use "Forgot password?" on the sign-in page.
+
+        If you didn't sign up, ignore this email and the account will be deleted in a week.
+        """);
+
+    // Sent when someone signs up with the address of an account that's already confirmed. Sign-up
+    // answers the same as for a new email, so this email is the only place that says it's taken.
+    public static Email AlreadySignedUp(AppUser user, string signInLink, string forgotPasswordLink) => new(
+        user.Email ?? "",
+        "You already have an account",
+        $"""
+        Hi {NameOf(user)},
+
+        Someone just tried to sign up to tancheeyang.com with this email address. It already has an
+        account, so nothing was changed.
+
+        If it was you, sign in here:
+        {signInLink}
+
+        Forgotten your password? Choose a new one here:
+        {forgotPasswordLink}
+
+        If it wasn't you, ignore this email: your account and password stay as they are.
+        """);
+
     // Sent to the owner once a new account has confirmed its email and is waiting
     public static Email NewSignUp(string ownerEmail, AppUser user, string membersLink) => new(
         ownerEmail,

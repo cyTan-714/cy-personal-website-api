@@ -777,11 +777,11 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/no-such-place/sessions
 # ---------- A second account, which isn't the owner ----------
 
 # Sign up a second account. Site:OwnerEmail is test@example.com, so this one is a normal user.
-# Sending it again is 400, as the email is taken.
+# Sending it again gives the same 200: sign-up never says an email is taken (see below).
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
 Content-Type: application/json
 
-{ "email": "other@example.com", "password": "other-password-123", "displayName": "Other" }
+{ "email": "other@example.com", "password": "other-password-123", "displayName": "Other", "howYouKnowMe": "Testing" }
 
 ###
 
@@ -880,3 +880,68 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=1
 # A later page: recordCount still counts every session before it, so a record set on an older page
 # shows the same count as on the first one. Use the startedAt and id of the last session you got.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?before=2026-12-03T10:00:00Z&beforeId=4&limit=2
+###
+
+# ---------- Member privacy (Part 40) ----------
+
+# 1. Sign up with the test account's email again. The answer is the same 200 as a new sign-up, and
+#    the console shows a "You already have an account" email to test@example.com instead.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "another-password-123", "displayName": "Someone", "howYouKnowMe": "Testing" }
+
+###
+
+# 2. Send it again within 2 minutes: still 200, and no second email in the console
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "another-password-123", "displayName": "Someone", "howYouKnowMe": "Testing" }
+
+###
+
+# 3. A short password is 400 whether the email is taken or not, with the same error
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "short", "howYouKnowMe": "Testing" }
+
+###
+
+# 4. An email address as a display name: 400 with errors.DisplayName
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "new-person@example.com", "password": "new-person-123", "displayName": "me@example.com", "howYouKnowMe": "Testing" }
+
+###
+
+# 5. Sign in as the test account, then change your display name. The answer is the same as /me.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "test-password-123" }
+
+###
+
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/display-name
+Content-Type: application/json
+
+{ "displayName": "  Chee Yang  " }
+
+###
+
+# 6. Clear it: other people's pages then say "A member"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/display-name
+Content-Type: application/json
+
+{ "displayName": null }
+
+###
+
+# 7. Too long (over 40 characters) or with an @: 400 with errors.DisplayName
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/display-name
+Content-Type: application/json
+
+{ "displayName": "cy@tancheeyang" }
