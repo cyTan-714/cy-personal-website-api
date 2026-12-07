@@ -46,8 +46,8 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/stats?days=7
 
 # ---------- Exercise tracker (sign in first, above) ----------
 
-# Your tracker settings. The first visit also sets up your account:
-# default settings, plus Push, Pull and Leg days.
+# Your tracker settings. The first visit also sets up your account with its default settings.
+# A new account has no workouts; setUp is false until the first-time setup is saved.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/settings
 
 ###
@@ -81,8 +81,37 @@ Content-Type: application/json
 
 ###
 
-# Your workouts: Push, Pull and Leg day to begin with
+# Your workouts: none yet on a new account
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+
+###
+
+# The starter templates: Push, Pull and Leg day, each with its exercises (ids, names, groups and
+# equipment), for "Start from" on a new workout. Nothing is saved.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/starters
+
+###
+
+# Make Push, Pull and Leg day from those templates, so the requests below have workouts 1 to 3.
+# On a database from before new accounts started empty, the test account already has them: skip these three.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+Content-Type: application/json
+
+{ "name": "Push day", "exerciseIds": [1, 5, 42, 46, 61] }
+
+###
+
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+Content-Type: application/json
+
+{ "name": "Pull day", "exerciseIds": [12, 15, 17, 19, 51] }
+
+###
+
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+Content-Type: application/json
+
+{ "name": "Leg day", "exerciseIds": [25, 29, 28, 38] }
 
 ###
 
@@ -708,6 +737,36 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/events
 Content-Type: text/plain
 
 { "name": "page_view", "path": "/tracker", "landing": true }
+
+###
+
+# ---------- What a new member sees (still the second account) ----------
+
+# The dashboard of an account with no sessions: showWelcome is true and setUp is false. Its first
+# visit to the tracker sets it up with no workouts (GET /api/workouts gives []).
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
+
+###
+
+# Save the first-time setup: 3 a week, only me, a 2-minute rest. setUp: true marks it saved.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+Content-Type: application/json
+
+{ "restTimerOn": true, "restSeconds": 120, "defaultVisibility": "private", "barbellStep": 2.5, "dumbbellStep": 2, "machineStep": 5, "weeklyTarget": 3, "setUp": true }
+
+###
+
+# Close the welcome card: 204, and sending it again is still 204
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/welcome/dismiss
+
+###
+
+# Now showWelcome is false and setUp is true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
 
 ###
 

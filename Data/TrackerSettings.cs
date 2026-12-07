@@ -30,7 +30,15 @@ public class TrackerSettings
     // in a row that reach it: your streak.
     public int WeeklyTarget { get; set; } = 3;
 
-    // Always stored in UTC
+    // When you closed the welcome card on Home, or null while it's still yours to close. Saving
+    // your first session hides it too, without a time here (the dashboard checks both).
+    public DateTime? WelcomeDismissedAt { get; set; }
+
+    // When you saved the first-time setup (sessions a week, who sees new sessions, rest timer), or
+    // null if you haven't. It only ticks that step on the welcome card; the settings are above.
+    public DateTime? SetUpAt { get; set; }
+
+    // Always stored in UTC, like the two times above
     public DateTime UpdatedAt { get; set; }
 
     // The step for an exercise that has no step of its own. Cable exercises use the

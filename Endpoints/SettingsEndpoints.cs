@@ -6,6 +6,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // Your tracker settings, as GET /api/settings sends them and PUT /api/settings takes them.
 // WeeklyTarget is how many sessions a week you're aiming for. PUT can leave it out, and then it stays
 // as it is, so a version of the site from before the weekly target can still save the other settings.
+// SetUp: GET says whether you've saved the first-time setup; PUT with true marks it saved (the
+// setup page sends it). Left out or false, nothing changes: setting up can't be undone.
 public record SettingsData(
     bool RestTimerOn,
     int RestSeconds,
@@ -13,7 +15,8 @@ public record SettingsData(
     decimal BarbellStep,
     decimal DumbbellStep,
     decimal MachineStep,
-    int? WeeklyTarget = null);
+    int? WeeklyTarget = null,
+    bool? SetUp = null);
 
 public static class SettingsEndpoints
 {
@@ -66,6 +69,10 @@ public static class SettingsEndpoints
             {
                 settings.WeeklyTarget = weeklyTarget;
             }
+            if (request.SetUp == true && settings.SetUpAt is null)
+            {
+                settings.SetUpAt = DateTime.UtcNow;
+            }
             settings.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
 
@@ -82,5 +89,6 @@ public static class SettingsEndpoints
         settings.BarbellStep,
         settings.DumbbellStep,
         settings.MachineStep,
-        settings.WeeklyTarget);
+        settings.WeeklyTarget,
+        settings.SetUpAt is not null);
 }
