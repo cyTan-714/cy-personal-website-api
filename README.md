@@ -139,7 +139,14 @@ Signing up takes three steps before someone counts as a member:
 
 The owner never has to confirm or wait: the API marks that account confirmed and approved each time it starts. Accounts made before approval existed were all marked confirmed and approved by the migration that added it.
 
-**Emails** go through `IMailer` (`Services/Mailer.cs`), and their text is in `Services/Emails.cs`. For now they're only written to the log: in full on your computer, so you can click the links from the console, and only the subject on Render.
+**Emails** go through `IMailer` (`Services/Mailer.cs`), and their text is in `Services/Emails.cs`. With a Resend API key they're sent through [Resend](https://resend.com)'s HTTP API (`Services/ResendMailer.cs`); Render's free plan blocks the SMTP ports, so it's HTTPS, with no package. Without a key they're only written to the log: in full on your computer, so you can click the links from the console, and only the subject on Render. A failed send is logged with Resend's reason (not the address) and never fails the request: the person can ask for the email again.
+
+`Resend:ApiKey` is a secret, a key with sending access to tancheeyang.com only:
+
+- **Render:** add `Resend__ApiKey` under Environment
+- **Your computer**, only to send real emails while testing: `dotnet user-secrets set "Resend:ApiKey" "<key>"`, and `dotnet user-secrets remove "Resend:ApiKey"` to go back to the console
+
+`Resend:From` is the sender, `Tan Chee Yang <no-reply@tancheeyang.com>` in `appsettings.json`. The domain is verified in Resend with three DNS records in Cloudflare (MX and TXT on `send`, TXT on `resend._domainkey`). With a key but no sender, the API refuses to start. The free plan sends up to 100 emails a day and 3,000 a month.
 
 Secrets never go in this repo. The database connection string (`ConnectionStrings:Default`) comes from:
 

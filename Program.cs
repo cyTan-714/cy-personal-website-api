@@ -175,8 +175,22 @@ builder.Services.AddHostedService<VisitorIpCleanup>();
 // Deletes accounts that didn't confirm their email within a week (see Services/UnconfirmedAccountCleanup.cs)
 builder.Services.AddHostedService<UnconfirmedAccountCleanup>();
 
-// Emails go to the log for now (Services/Mailer.cs). Resend takes over once it's set up.
-builder.Services.AddSingleton<IMailer, LogMailer>();
+// Emails go through Resend when there's an API key (Services/ResendMailer.cs), and to the log when
+// there isn't (Services/Mailer.cs), like switching MAIL_MAILER between resend and log in Laravel's .env.
+var resend = builder.Configuration.GetSection(ResendOptions.Section).Get<ResendOptions>() ?? new ResendOptions();
+if (!string.IsNullOrWhiteSpace(resend.ApiKey))
+{
+    if (string.IsNullOrWhiteSpace(resend.From))
+    {
+        throw new InvalidOperationException("Resend:From is empty. Set the sender, such as \"Name <no-reply@your-domain>\".");
+    }
+    builder.Services.AddSingleton(resend);
+    builder.Services.AddHttpClient<IMailer, ResendMailer>(http => ResendMailer.Configure(http, resend));
+}
+else
+{
+    builder.Services.AddSingleton<IMailer, LogMailer>();
+}
 
 // A small in-memory cache, like Laravel's 'array' cache store. Password reset uses it to space out emails.
 builder.Services.AddMemoryCache();
