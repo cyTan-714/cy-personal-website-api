@@ -18,6 +18,11 @@ public class AppUser : IdentityUser
     [MaxLength(Handles.MaxLength)]
     public string? Handle { get; set; }
 
+    // Your picture: a key such as "kettlebell-sky" for one of the site's icons on a colour, or null for
+    // your initials on green, as before avatars (see Data/Avatars.cs). Public, like the display name.
+    [MaxLength(Avatars.MaxLength)]
+    public string? Avatar { get; set; }
+
     // What the person wrote in "How do you know me?" when signing up, for the owner to read before
     // approving. Empty for accounts made before sign-up asked.
     [MaxLength(MemberApproval.HowYouKnowMeMaxLength)]

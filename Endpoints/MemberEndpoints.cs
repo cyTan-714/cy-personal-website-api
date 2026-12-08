@@ -13,7 +13,8 @@ public record MemberResponse(
     string? HowYouKnowMe,
     DateTime CreatedAt,
     DateTime? ApprovedAt,
-    bool IsOwner);
+    bool IsOwner,
+    string? Avatar);
 
 // The accounts waiting for approval, oldest first, and the approved ones, most recently approved first
 public record MembersResponse(List<MemberResponse> Waiting, List<MemberResponse> Approved);
@@ -35,13 +36,13 @@ public static class MemberEndpoints
             var waiting = await confirmed
                 .Where(u => u.ApprovedAt == null)
                 .OrderBy(u => u.CreatedAt)
-                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId))
+                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId, u.Avatar))
                 .ToListAsync();
 
             var approved = await confirmed
                 .Where(u => u.ApprovedAt != null)
                 .OrderByDescending(u => u.ApprovedAt)
-                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId))
+                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId, u.Avatar))
                 .ToListAsync();
 
             return Results.Ok(new MembersResponse(waiting, approved));
@@ -93,6 +94,18 @@ public static class MemberEndpoints
 
             var result = await users.DeleteAsync(user);
             return result.Succeeded ? Results.NoContent() : Results.Problem("Couldn't delete this account. Try again.");
+        });
+
+        // Remove a member's uploaded photo, if it's not right for the site. They go back to their initials
+        // and can choose again. 204, or 404 when they have no photo.
+        members.MapDelete("/{id}/photo", async (string id, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var user = await users.FindByIdAsync(id);
+            if (user is null)
+            {
+                return Results.NotFound();
+            }
+            return await AvatarPhotoEndpoints.RemoveAsync(db, users, user) ? Results.NoContent() : Results.NotFound();
         });
 
         return app;

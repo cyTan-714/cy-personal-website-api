@@ -12,8 +12,8 @@ public record KudosSummary(int Count, bool Gave)
 }
 
 // Someone who gave kudos to your session: their display name (null shows "A member") and their handle,
-// for a link to their page. Never an email.
-public record KudosGiver(string? Name, string? Handle);
+// for a link to their page, and their picture's key (null for initials). Never an email.
+public record KudosGiver(string? Name, string? Handle, string? Avatar);
 
 // PUT and DELETE /api/sessions/{id}/kudos: give kudos to someone else's session, or take it back.
 // Approved members only, and only on a session members may see (SessionAccess.cs): Community, Public
@@ -103,7 +103,7 @@ public static class KudosEndpoints
     }
 
     // Who gave kudos to these sessions, by session id, oldest first. Only for the session's own author:
-    // your session page and your cards in the feed. Reads only names and handles.
+    // your session page and your cards in the feed. Reads only names, handles and pictures.
     internal static async Task<Dictionary<int, List<KudosGiver>>> GiversAsync(AppDbContext db, IEnumerable<int> sessionIds)
     {
         var ids = sessionIds.Distinct().ToList();
@@ -112,10 +112,10 @@ public static class KudosEndpoints
                 join u in db.Users on k.UserId equals u.Id
                 where ids.Contains(k.SessionId)
                 orderby k.CreatedAt
-                select new { k.SessionId, u.DisplayName, u.Handle })
+                select new { k.SessionId, u.DisplayName, u.Handle, u.Avatar })
             .ToListAsync();
         return rows
             .GroupBy(row => row.SessionId)
-            .ToDictionary(g => g.Key, g => g.Select(row => new KudosGiver(row.DisplayName, row.Handle)).ToList());
+            .ToDictionary(g => g.Key, g => g.Select(row => new KudosGiver(row.DisplayName, row.Handle, row.Avatar)).ToList());
     }
 }

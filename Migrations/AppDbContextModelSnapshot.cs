@@ -36,6 +36,11 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at");
 
+                    b.Property<string>("Avatar")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("avatar");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text")
@@ -889,6 +894,43 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasDatabaseName("ix_exercise_steps_exercise_id");
 
                     b.ToTable("exercise_steps", (string)null);
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.MemberPhoto", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_member_photos");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_member_photos_user_id");
+
+                    b.ToTable("member_photos", (string)null);
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Ping", b =>
@@ -1806,6 +1848,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_exercise_steps_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.MemberPhoto", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_member_photos_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Place", b =>

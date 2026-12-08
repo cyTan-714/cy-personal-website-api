@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PlaceReview> PlaceReviews => Set<PlaceReview>();
     public DbSet<WeighIn> WeighIns => Set<WeighIn>();
     public DbSet<BodyGoal> BodyGoals => Set<BodyGoal>();
+    public DbSet<MemberPhoto> MemberPhotos => Set<MemberPhoto>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -60,6 +61,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // One account per handle. Postgres treats every NULL as different, so any number of accounts
             // can have no handle. Handles are saved in lower case, so this also stops Aina next to aina.
             users.HasIndex(user => user.Handle).IsUnique();
+        });
+        // Members' uploaded photos (Data/MemberPhoto.cs): one per member, gone with the account
+        builder.Entity<MemberPhoto>(photos =>
+        {
+            photos.ToTable("member_photos");
+            photos.HasIndex(p => p.UserId).IsUnique();
+            photos.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<IdentityRole>(roles =>
         {

@@ -1131,3 +1131,127 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions?asVi
 
 # Signed out (send the log-out request above first): every session has "isYours": false too
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# ---------- Avatars (Part 52, sign in as the test account first, at the top) ----------
+
+# 1. Choose a picture. The answer is the same as /me, with "avatar": "kettlebell-sky"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "Kettlebell-Sky" }
+
+###
+
+# 2. /me now says it too
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# 3. Your initials on a colour is a choice as well: "avatar": "initials-violet"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "initials-violet" }
+
+###
+
+# 4. Something that isn't on the list: 400 "Pick one of the pictures and colours shown."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "https://example.com/me.png" }
+
+###
+
+# 5. Pick a picture again (request 1), then everywhere other people see you has it, never an email:
+# - the feed: each "author" has "avatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# - a place's sessions: each "author" has "avatar"; and the place's reviews have "authorAvatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one
+
+###
+
+# - your page, if you have a handle: "member" has "avatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/aina_climbs
+
+###
+
+# 6. Back to your initials on green: "avatar": null. "initials-emerald" does the same.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": null }
+
+###
+
+# ---------- Photos (Part 54, sign in as the test account first, at the top) ----------
+# Save any small picture next to this file as test-photo.jpg (under 150 KB; .gitignore keeps it out of git).
+
+# 1. Upload it. The answer is like /me, with "avatar" and "photo" both "photo-<code>"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar/photo
+Content-Type: image/jpeg
+
+< ./test-photo.jpg
+
+###
+
+# 2. Open the photo: copy the code after "photo-" from the answer above. The headers say
+# Cache-Control: public, max-age=31536000, immutable and X-Content-Type-Options: nosniff
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/avatars/paste-the-code
+
+###
+
+# 3. Not a picture: 400 "Use a WebP, JPEG or PNG picture."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar/photo
+Content-Type: image/png
+
+this is not a picture
+
+###
+
+# 4. Choose an icon: "avatar" is "bike-amber" and "photo" still has your photo's key
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "bike-amber" }
+
+###
+
+# 5. Back to your photo: "avatar" is "photo-<code>" again
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "photo" }
+
+###
+
+# 6. Everywhere other people see you has "avatar": "photo-<code>", never an email
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# 7. Remove it: "avatar" and "photo" are null, and request 2 now gives 404
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar/photo
+
+###
+
+# 8. With no photo, "photo" can't be chosen: 400 "Upload a photo first."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "photo" }
+
+###
+
+# 9. As the owner (sign in as yourself): remove a member's photo. 204, or 404 when they have none.
+# Paste their id from /api/members.
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/members/paste-the-id/photo

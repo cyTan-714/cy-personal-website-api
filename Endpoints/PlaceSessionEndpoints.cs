@@ -18,8 +18,8 @@ public record PlaceSession(PublicSession Session, SessionAuthor Author, bool IsY
 
 // Who logged a session: their display name, never their email (null if they haven't set one),
 // whether they're the site's owner, whose log is the tracker page, and their handle, for a link to
-// their page (null when they have none, and then no link)
-public record SessionAuthor(string? Name, bool IsOwner, string? Handle);
+// their page (null when they have none, and then no link), and their picture's key (null for initials)
+public record SessionAuthor(string? Name, bool IsOwner, string? Handle, string? Avatar);
 
 public static class PlaceSessionEndpoints
 {

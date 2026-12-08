@@ -154,6 +154,14 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueLimit = 0;
     });
 
+    // At most 20 photo uploads a minute in total, so nobody can fill the free database with them
+    options.AddFixedWindowLimiter("photos", limiter =>
+    {
+        limiter.PermitLimit = 20;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+
     // At most 120 visitor events a minute in total: plenty for real visits,
     // while a script can't fill the database
     options.AddFixedWindowLimiter("events", limiter =>
@@ -258,5 +266,7 @@ app.MapPublicTrackerEndpoints();
 app.MapMemberPageEndpoints();
 app.MapFeedEndpoints();
 app.MapKudosEndpoints();
+// Members' uploaded photos: uploading and removing your own, and the address that shows one
+app.MapAvatarPhotoEndpoints();
 
 app.Run();

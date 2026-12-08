@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# A photo for trying the upload requests in CyPersonalWebsite.Api.http (Part 54), never committed
+test-photo.*
