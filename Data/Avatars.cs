@@ -2,9 +2,12 @@ namespace CyPersonalWebsite.Api.Data;
 
 // A member's picture: one of the site's own icons on one of its colours, chosen in Settings > Sharing
 // or from More. It's saved as a short key such as "kettlebell-sky", and the site draws the icon itself,
-// so nothing is uploaded or stored but the key. "initials-sky" keeps your initials on a colour, and no
+// so for an icon nothing is stored but the key. "initials-sky" keeps your initials on a colour, and no
 // key at all (null) is the green initials everyone had before avatars. Like a Laravel rule:
 // nullable|in:dumbbell-emerald,dumbbell-sky,...
+//
+// An uploaded photo is the other kind of picture: its key is "photo-" and the photo's code, and it's
+// set by PUT /api/auth/avatar/photo, never through Clean (see Data/MemberPhotos.cs).
 //
 // The picture is public, like the display name. It's made only from these lists, so it can never
 // carry an email or anything else about the account (see "Member privacy" in CLAUDE.md).

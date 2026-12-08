@@ -33,7 +33,9 @@ public record HandleCheckResponse(string? Handle, bool Available, string? Error)
 // Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats. Approved is
 // false while the account waits for the owner (see Data/MemberApproval.cs). Handle is your page's
 // address, or null when you haven't chosen one. Avatar is your picture's key, or null for initials.
-public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar);
+// Photo is the key of the photo you uploaded ("photo-..."), even while you use an icon, so the site can
+// offer it again; null when you have none. Only ever sent to you.
+public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar, string? Photo);
 
 public static class AuthEndpoints
 {
@@ -120,7 +122,7 @@ public static class AuthEndpoints
 
             // The same answer for a new email and a taken one: what the person sent, with no account
             // details. A new account isn't the owner yet: the role is given when the API starts.
-            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null, Avatar: null));
+            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null, Avatar: null, Photo: null));
         }).RequireRateLimiting("auth");
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
@@ -232,7 +234,7 @@ public static class AuthEndpoints
         // Who is signed in? RequireAuthorization() works like Laravel's ->middleware('auth'):
         // without a valid login cookie the answer is 401 and this code never runs. The SignedIn policy
         // lets in accounts still waiting for approval too, so the site can show them the waiting screen.
-        auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        auth.MapGet("/me", async (ClaimsPrincipal principal, UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null)
@@ -251,13 +253,13 @@ public static class AuthEndpoints
             // IsOwner comes from the login cookie, where the Owner policy looks too, so the site never
             // shows the stats link to someone the API would turn away
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(ToResponse(user, isOwner, approved || isOwner));
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, approved || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
         // Change or clear your display name: the name other people see on your public sessions,
         // reviews and share cards. null or blank clears it, and those pages say "A member" instead.
         // Answers like /me, so the site can update who's signed in. Waiting accounts can do it too.
-        auth.MapPut("/display-name", async (DisplayNameRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        auth.MapPut("/display-name", async (DisplayNameRequest request, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null)
@@ -282,7 +284,7 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
         // Could this handle be yours? For the site's field, as you type. It says only whether the
@@ -308,7 +310,7 @@ public static class AuthEndpoints
         // Choose, change or clear your handle: your page's address, tancheeyang.com/u/<handle>. null or
         // blank clears it, and your page goes away. 409 when someone else has it (or it's one of the
         // site's own words). Answers like /me. Approved members only: a waiting account has no page.
-        auth.MapPut("/handle", async (HandleRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        auth.MapPut("/handle", async (HandleRequest request, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null)
@@ -346,13 +348,15 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization();
 
         // Choose your picture: one of the site's icons on a colour, such as "kettlebell-sky" (the keys
-        // are in Data/Avatars.cs). null or blank goes back to your initials on green. Answers like /me.
+        // are in Data/Avatars.cs), or "photo" for the photo you uploaded (PUT /api/auth/avatar/photo).
+        // null or blank goes back to your initials on green. Choosing an icon keeps your photo, so you
+        // can switch back; DELETE /api/auth/avatar/photo removes it. Answers like /me.
         // Approved members only, like the handle: other people only see you once you're let in.
-        auth.MapPut("/avatar", async (AvatarRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        auth.MapPut("/avatar", async (AvatarRequest request, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
         {
             var user = await users.GetUserAsync(principal);
             if (user is null)
@@ -360,7 +364,24 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
-            var (avatar, error) = Avatars.Clean(request.Avatar);
+            string? avatar = null;
+            string? error = null;
+            if (request.Avatar?.Trim().ToLowerInvariant() == MemberPhotos.UsePhoto)
+            {
+                var photoId = await db.MemberPhotos.Where(p => p.UserId == user.Id).Select(p => p.Id).FirstOrDefaultAsync();
+                if (photoId is null)
+                {
+                    error = "Upload a photo first.";
+                }
+                else
+                {
+                    avatar = MemberPhotos.KeyFor(photoId);
+                }
+            }
+            else
+            {
+                (avatar, error) = Avatars.Clean(request.Avatar);
+            }
             if (error is not null)
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -377,7 +398,7 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization();
 
         return app;
@@ -385,8 +406,12 @@ public static class AuthEndpoints
 
     // What /me and the endpoints that change your account answer with: your own account, so the email
     // is allowed here (one of the two places it may be sent; see "Member privacy" in CLAUDE.md)
-    private static UserResponse ToResponse(AppUser user, bool isOwner, bool approved) =>
-        new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar);
+    internal static async Task<UserResponse> ToResponseAsync(AppDbContext db, AppUser user, bool isOwner, bool approved)
+    {
+        var photoId = await db.MemberPhotos.Where(p => p.UserId == user.Id).Select(p => p.Id).FirstOrDefaultAsync();
+        var photo = photoId is null ? null : MemberPhotos.KeyFor(photoId);
+        return new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar, photo);
+    }
 
     // The same words for a handle someone has and one of the site's own, so neither says more
     private const string HandleTaken = "That handle is taken. Try another.";

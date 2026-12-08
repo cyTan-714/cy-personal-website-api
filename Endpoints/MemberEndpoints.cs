@@ -96,6 +96,18 @@ public static class MemberEndpoints
             return result.Succeeded ? Results.NoContent() : Results.Problem("Couldn't delete this account. Try again.");
         });
 
+        // Remove a member's uploaded photo, if it's not right for the site. They go back to their initials
+        // and can choose again. 204, or 404 when they have no photo.
+        members.MapDelete("/{id}/photo", async (string id, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var user = await users.FindByIdAsync(id);
+            if (user is null)
+            {
+                return Results.NotFound();
+            }
+            return await AvatarPhotoEndpoints.RemoveAsync(db, users, user) ? Results.NoContent() : Results.NotFound();
+        });
+
         return app;
     }
 }
