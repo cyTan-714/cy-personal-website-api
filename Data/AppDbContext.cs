@@ -31,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TrackerSettings> TrackerSettings => Set<TrackerSettings>();
     public DbSet<SessionClimb> SessionClimbs => Set<SessionClimb>();
     public DbSet<SessionComment> SessionComments => Set<SessionComment>();
+    public DbSet<SessionKudos> SessionKudos => Set<SessionKudos>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceReview> PlaceReviews => Set<PlaceReview>();
     public DbSet<WeighIn> WeighIns => Set<WeighIn>();
@@ -159,6 +160,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<SessionComment>(comments =>
         {
             comments.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SessionKudos>(kudos =>
+        {
+            kudos.ToTable("session_kudos");
+            // The primary key is the pair: one kudos per member and session
+            kudos.HasKey(k => new { k.SessionId, k.UserId });
+            kudos.HasOne<TrainingSession>().WithMany().HasForeignKey(k => k.SessionId).OnDelete(DeleteBehavior.Cascade);
+            kudos.HasOne<AppUser>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Place>(places =>

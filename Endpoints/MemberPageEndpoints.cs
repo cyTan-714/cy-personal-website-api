@@ -37,7 +37,7 @@ public static class MemberPageEndpoints
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
             return Results.Ok(new MemberPageResponse(
                 new MemberProfile(member.DisplayName, member.Handle, member.Id == ownerId),
-                await PublicTrackerEndpoints.LoadPageAsync(db, member.Id, viewer)));
+                await PublicTrackerEndpoints.LoadPageAsync(db, member.Id, viewer, KudosEndpoints.GiverId(user, viewer))));
         });
 
         // Older sessions for the page, newest first, as on the tracker page: ?before= and &beforeId= from
@@ -53,7 +53,8 @@ public static class MemberPageEndpoints
             }
 
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
-            return Results.Ok(await PublicTrackerEndpoints.LoadOlderAsync(db, member.Id, viewer, before, beforeId, limit));
+            return Results.Ok(await PublicTrackerEndpoints.LoadOlderAsync(
+                db, member.Id, viewer, KudosEndpoints.GiverId(user, viewer), before, beforeId, limit));
         });
 
         return app;

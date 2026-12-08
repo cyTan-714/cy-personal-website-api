@@ -60,11 +60,14 @@ public static class PlaceSessionEndpoints
                 records[authorId] = await ClimbRecordsAsync(db, authorId, viewer);
             }
 
+            var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), KudosEndpoints.GiverId(user, viewer));
+
             return Results.Ok(new PlaceSessionsResponse(
                 viewer,
                 count,
                 page.Select(s => new PlaceSession(
-                        PublicTrackerEndpoints.ToPublicSession(s, viewer, records[s.UserId][s.Id]),
+                        PublicTrackerEndpoints.ToPublicSession(
+                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None)),
                         authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown)))
                     .ToList(),
                 HasMore: found.Count > take));

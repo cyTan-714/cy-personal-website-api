@@ -68,7 +68,9 @@ public record PublicSession(
     List<PublicExercise> Exercises,
     List<RecordResponse> Records,
     List<PublicClimb> Climbs,
-    ClimbRecordResponse? ClimbRecord);
+    ClimbRecordResponse? ClimbRecord,
+    int KudosCount,
+    bool GaveKudos);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -104,7 +106,7 @@ public static class PublicTrackerEndpoints
             }
 
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
-            return Results.Ok(await LoadPageAsync(db, ownerId, viewer));
+            return Results.Ok(await LoadPageAsync(db, ownerId, viewer, KudosEndpoints.GiverId(user, viewer)));
         });
 
         // Older sessions for the feed, newest first: the ones before the session with this startedAt
@@ -121,14 +123,14 @@ public static class PublicTrackerEndpoints
             }
 
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
-            return Results.Ok(await LoadOlderAsync(db, ownerId, viewer, before, beforeId, limit));
+            return Results.Ok(await LoadOlderAsync(db, ownerId, viewer, KudosEndpoints.GiverId(user, viewer), before, beforeId, limit));
         });
 
         return app;
     }
 
     // One account's tracker page, as this viewer may see it: the owner's for now, any member's later
-    internal static async Task<PublicTrackerResponse> LoadPageAsync(AppDbContext db, string userId, Viewer viewer)
+    internal static async Task<PublicTrackerResponse> LoadPageAsync(AppDbContext db, string userId, Viewer viewer, string? giverId)
     {
         var today = MalaysiaTime.Today();
         var target = await WeeklyTargetAsync(db, userId);
@@ -144,17 +146,17 @@ public static class PublicTrackerEndpoints
             HardestSendEver(history.Sends),
             BestLifts(history.Sets),
             DashboardEndpoints.Pyramid(history.Sends, today),
-            await LoadFeedAsync(db, userId, viewer, records, before: null, beforeId: null, take: PageSize));
+            await LoadFeedAsync(db, userId, viewer, giverId, records, before: null, beforeId: null, take: PageSize));
     }
 
     // Older sessions for one account's page, as this viewer may see them: the ones before the cursor,
     // 10 at a time unless limit says otherwise. The owner's page and members' pages (MemberPageEndpoints)
     // both page this way.
     internal static async Task<PublicFeed> LoadOlderAsync(
-        AppDbContext db, string userId, Viewer viewer, DateTimeOffset? before, int? beforeId, int? limit)
+        AppDbContext db, string userId, Viewer viewer, string? giverId, DateTimeOffset? before, int? beforeId, int? limit)
     {
         var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
-        return await LoadFeedAsync(db, userId, viewer, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take);
+        return await LoadFeedAsync(db, userId, viewer, giverId, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take);
     }
 
     // The records each of one account's sessions set, by session id, worked out from only the sessions
@@ -228,7 +230,8 @@ public static class PublicTrackerEndpoints
     // A page of the feed: the sessions this viewer can see, newest first, older than the cursor when
     // there is one (see NewestBefore in SessionQueries.cs)
     private static async Task<PublicFeed> LoadFeedAsync(
-        AppDbContext db, string userId, Viewer viewer, ILookup<int, PersonalRecord> records, DateTime? before, int? beforeId, int take)
+        AppDbContext db, string userId, Viewer viewer, string? giverId, ILookup<int, PersonalRecord> records,
+        DateTime? before, int? beforeId, int take)
     {
         var sessions = await VisibleSessions(SessionEndpoints.LoadFull(db), userId, viewer)
             .NewestBefore(before, beforeId)
@@ -237,15 +240,18 @@ public static class PublicTrackerEndpoints
             .Take(take + 1)
             .ToListAsync();
 
+        var page = sessions.Take(take).ToList();
+        var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), giverId);
         return new PublicFeed(
-            sessions.Take(take).Select(s => ToPublicSession(s, viewer, records[s.Id])).ToList(),
+            page.Select(s => ToPublicSession(s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None))).ToList(),
             HasMore: sessions.Count > take);
     }
 
     // One session as other people see it, for the tracker's feed and a place's page. Shown in full (see
     // SessionAccess.InFull), it has its exercises and done sets or its problems, and its records;
     // otherwise it stops at its totals. Nothing here reads a note or a comment.
-    internal static PublicSession ToPublicSession(TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records)
+    internal static PublicSession ToPublicSession(
+        TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records, KudosSummary kudos)
     {
         // The totals, the same as in your own sessions list
         var totals = SessionEndpoints.ToListItem(session, records.Count());
@@ -295,6 +301,8 @@ public static class PublicTrackerEndpoints
                 : [],
             ClimbRecord: inFull
                 ? records.OfType<BoulderingRecord>().Select(r => new ClimbRecordResponse(r.Grade, r.PreviousBest)).FirstOrDefault()
-                : null);
+                : null,
+            KudosCount: kudos.Count,
+            GaveKudos: kudos.Gave);
     }
 }

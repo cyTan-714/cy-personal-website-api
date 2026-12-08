@@ -1207,6 +1207,29 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("session_exercises", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionKudos", b =>
+                {
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("SessionId", "UserId")
+                        .HasName("pk_session_kudos");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_session_kudos_user_id");
+
+                    b.ToTable("session_kudos", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>
                 {
                     b.Property<int>("Id")
@@ -1863,6 +1886,23 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.Navigation("Exercise");
 
                     b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionKudos", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_kudos_training_sessions_session_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_kudos_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>

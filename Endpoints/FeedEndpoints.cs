@@ -13,8 +13,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 public record FeedResponse(List<FeedItem> Sessions, bool HasMore);
 
 // A session in the feed, as the tracker page shows it, with who it's by. IsYours marks your own, which
-// the site shows as "You".
-public record FeedItem(PublicSession Session, SessionAuthor Author, bool IsYours);
+// the site shows as "You", and only your own carry KudosFrom: who gave them kudos, oldest first.
+public record FeedItem(PublicSession Session, SessionAuthor Author, bool IsYours, List<KudosGiver> KudosFrom);
 
 public static class FeedEndpoints
 {
@@ -55,11 +55,17 @@ public static class FeedEndpoints
                 records[authorId] = await PublicTrackerEndpoints.RecordsForAsync(db, authorId, viewer);
             }
 
+            // How many kudos each has and whether you gave one; for your own, who gave them
+            var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), userId);
+            var givers = await KudosEndpoints.GiversAsync(db, page.Where(s => s.UserId == userId).Select(s => s.Id));
+
             return Results.Ok(new FeedResponse(
                 page.Select(s => new FeedItem(
-                        PublicTrackerEndpoints.ToPublicSession(s, viewer, records[s.UserId][s.Id]),
+                        PublicTrackerEndpoints.ToPublicSession(
+                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None)),
                         authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown),
-                        IsYours: s.UserId == userId))
+                        IsYours: s.UserId == userId,
+                        KudosFrom: givers.GetValueOrDefault(s.Id) ?? []))
                     .ToList(),
                 HasMore: found.Count > take));
         }).RequireAuthorization();

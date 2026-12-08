@@ -1075,3 +1075,43 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
 ###
 
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
+
+###
+
+# ---------- Kudos (Part 45) ----------
+# Every session other people see now has "kudosCount" and "gaveKudos" (on /api/feed, /api/u/{handle},
+# /api/public/tracker and place pages). Kudos go on someone else's session, so sign in as the second
+# account (further up), which must be approved, then open the feed and pick one of the test account's
+# shared sessions. Its id is 3 below; change it to one from your feed.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# Give kudos: { "count": 1, "gave": true }. Send it again: still 1.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos
+
+###
+
+# Take it back: { "count": 0, "gave": false }
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos
+
+###
+
+# A session members can't see (an Only me one, such as Tuesday's leg day) or that doesn't exist: 404
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/99999/kudos
+
+###
+
+# Give kudos again (request 2), sign in as the test account (top of the file), then:
+# - your own session lists who gave it: "kudos": [{ "name": ..., "handle": ... }], never an email
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3
+
+###
+
+# - in the feed, your own card has "kudosFrom" with the same names
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# - and kudos on your own session: 400
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos

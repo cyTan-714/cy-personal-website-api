@@ -257,5 +257,6 @@ app.MapPlaceSessionEndpoints();
 app.MapPublicTrackerEndpoints();
 app.MapMemberPageEndpoints();
 app.MapFeedEndpoints();
+app.MapKudosEndpoints();
 
 app.Run();

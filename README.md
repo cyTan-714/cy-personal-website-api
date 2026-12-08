@@ -50,7 +50,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle) and `isYours`; with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
+| GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle), `isYours` and, on your own, `kudosFrom` (who gave kudos); with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
 | GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
 | POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
 | GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |
@@ -68,11 +68,13 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
 | GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals and `recordCount`, how many personal records each one set (for History's PR badge). `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
-| GET | `/api/sessions/{id}` | One session with its sets, volume and records |
+| GET | `/api/sessions/{id}` | One session with its sets, volume and records, and `kudos`: who gave it kudos (display name and handle), oldest first |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
 | PUT | `/api/sessions/{id}/visibility` | Changes who can see a session: `private`, `community`, `summary` (public summary) or `public` |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
+| PUT | `/api/sessions/{id}/kudos` | Gives kudos to someone else's session that members may see (Community, Public summary or Public), once: sending it again changes nothing. Answers `{ "count", "gave" }`. 404 for a session members can't see, 400 for your own |
+| DELETE | `/api/sessions/{id}/kudos` | Takes your kudos back. Answers `{ "count", "gave" }` |
 | POST | `/api/sessions/{id}/comments` | Adds a comment to one of your sessions |
 | DELETE | `/api/sessions/{id}/comments/{commentId}` | Deletes one of your comments |
 | POST | `/api/places` | Adds a bouldering place. Places are public. 409, with the existing id, if the name and branch are taken |
