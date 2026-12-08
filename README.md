@@ -40,9 +40,11 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
 | GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
 | GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
-| GET | `/api/places/{slug}/sessions?before=&beforeId=&limit=10` | The sessions at a place that the caller may see, from everyone, newest first, each with who it's by (a display name, never an email); `count` is how many in all, with `hasMore`. The same visibility rule as the tracker page, and `?asVisitor=true` |
+| GET | `/api/places/{slug}/sessions?before=&beforeId=&limit=10` | The sessions at a place that the caller may see, from everyone, newest first, each with who it's by (a display name, never an email, and their handle for a link, or null); `count` is how many in all, with `hasMore`. The same visibility rule as the tracker page, and `?asVisitor=true` |
 | GET | `/api/public/tracker` | My tracker page as the caller may see it: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. Visitors get the summary and public sessions; members (signed in) the community ones too, all in full. `?asVisitor=true` shows a member the visitors' view. 404 until `Site:OwnerEmail` is set |
 | GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older sessions for that page, newest first, with `hasMore`. The same viewer rule and `asVisitor` |
+| GET | `/api/u/{handle}` | A member's page, such as `/api/u/aina`: `member` (display name, handle, `isOwner`) and `page`, the same as `/api/public/tracker` for that member, as the caller may see it. Handles are matched in lower case. 404 for a handle nobody approved has. `?asVisitor=true` as on the tracker page |
+| GET | `/api/u/{handle}/sessions?before=&beforeId=&limit=10` | Older sessions for that page, newest first, with `hasMore`. The same viewer rule and `asVisitor` |
 
 ### Exercise tracker (signed-in only)
 

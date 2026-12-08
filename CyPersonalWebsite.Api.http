@@ -999,3 +999,48 @@ Content-Type: application/json
 
 # 8. Taken by someone else: choose "aina_climbs" again (request 4), then sign in as the second
 # account (further up) and send request 4 once more: 409
+
+###
+
+# ---------- Member pages (Part 43) ----------
+
+# First give the test account (the owner on your computer) a handle: sign in as it (above), then
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "cy" }
+
+###
+
+# The page, signed in: "member": { "name": ..., "handle": "cy", "isOwner": true } and "page", the same
+# numbers and feed as /api/public/tracker with "viewer": "member". Never an email.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/cy
+
+###
+
+# Capitals find the same page, and asVisitor gives "viewer": "visitor", the summary and public
+# sessions only, exactly like /api/public/tracker?asVisitor=true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/CY?asVisitor=true
+
+###
+
+# Older sessions, two at a time, with "hasMore"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/cy/sessions?limit=2
+
+###
+
+# A handle nobody has: 404
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/nobody_here
+
+###
+
+# Place sessions now say each author's handle: { "name": ..., "isOwner": true, "handle": "cy" }
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# Clear the handle again: /api/u/cy is then 404
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": null }

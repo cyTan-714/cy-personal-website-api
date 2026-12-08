@@ -121,9 +121,7 @@ public static class PublicTrackerEndpoints
             }
 
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
-            var history = await DashboardEndpoints.LoadRowsAsync(db, VisibleSessions(db.TrainingSessions, ownerId, viewer));
-            var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
-            return Results.Ok(await LoadFeedAsync(db, ownerId, viewer, RecordsBySession(history), before?.UtcDateTime, beforeId, take));
+            return Results.Ok(await LoadOlderAsync(db, ownerId, viewer, before, beforeId, limit));
         });
 
         return app;
@@ -147,6 +145,17 @@ public static class PublicTrackerEndpoints
             BestLifts(history.Sets),
             DashboardEndpoints.Pyramid(history.Sends, today),
             await LoadFeedAsync(db, userId, viewer, records, before: null, beforeId: null, take: PageSize));
+    }
+
+    // Older sessions for one account's page, as this viewer may see them: the ones before the cursor,
+    // 10 at a time unless limit says otherwise. The owner's page and members' pages (MemberPageEndpoints)
+    // both page this way.
+    internal static async Task<PublicFeed> LoadOlderAsync(
+        AppDbContext db, string userId, Viewer viewer, DateTimeOffset? before, int? beforeId, int? limit)
+    {
+        var history = await DashboardEndpoints.LoadRowsAsync(db, VisibleSessions(db.TrainingSessions, userId, viewer));
+        var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
+        return await LoadFeedAsync(db, userId, viewer, RecordsBySession(history), before?.UtcDateTime, beforeId, take);
     }
 
     // One account's sessions this viewer may see (see SessionAccess.cs). Every query for the page
