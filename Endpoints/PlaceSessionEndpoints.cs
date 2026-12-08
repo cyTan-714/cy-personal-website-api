@@ -51,15 +51,9 @@ public static class PlaceSessionEndpoints
                 .ToListAsync();
             var page = found.Take(take).ToList();
 
-            // Who the sessions on this page are by: their display names and handles (just those, so
-            // nothing else about the account leaves the database) and the site's owner, whose sessions link to the
-            // tracker page
+            // Who the sessions on this page are by (SessionAuthors.cs), and their records
             var authorIds = page.Select(s => s.UserId).Distinct().ToList();
-            var authors = await db.Users
-                .Where(u => authorIds.Contains(u.Id))
-                .Select(u => new { u.Id, u.DisplayName, u.Handle })
-                .ToDictionaryAsync(u => u.Id);
-            var ownerId = await SiteOwner.FindIdAsync(users, config);
+            var authors = await SessionAuthors.LoadAsync(db, authorIds, await SiteOwner.FindIdAsync(users, config));
             var records = new Dictionary<string, ILookup<int, PersonalRecord>>();
             foreach (var authorId in authorIds)
             {
@@ -71,10 +65,7 @@ public static class PlaceSessionEndpoints
                 count,
                 page.Select(s => new PlaceSession(
                         PublicTrackerEndpoints.ToPublicSession(s, viewer, records[s.UserId][s.Id]),
-                        new SessionAuthor(
-                            authors.GetValueOrDefault(s.UserId)?.DisplayName,
-                            s.UserId == ownerId,
-                            authors.GetValueOrDefault(s.UserId)?.Handle)))
+                        authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown)))
                     .ToList(),
                 HasMore: found.Count > take));
         });

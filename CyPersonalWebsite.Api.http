@@ -1044,3 +1044,34 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
 Content-Type: application/json
 
 { "handle": null }
+
+###
+
+# ---------- The Community feed (Part 44, signed in as an approved member) ----------
+
+# Everyone's shared sessions, newest first: the Community, Public summary and Public ones, all in full
+# (a member sees summary sessions in full too). Only me sessions never show, and there are no notes or
+# comments. Each has "author" ({ "name", "isOwner", "handle" }, never an email) and "isYours".
+# With the sessions above: Saturday's bouldering (Community), Thursday's push day, Wednesday's
+# bouldering and last Thursday's push day; Tuesday's private leg day isn't there.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
+
+###
+
+# The latest 3, as Home shows them, with "hasMore": true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# The next page: the ones before the last session above, by its startedAt and id (copy them from the
+# answer above)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?before=2026-12-02T11:30:00Z&beforeId=4&limit=3
+
+###
+
+# Signed out: 401. A waiting account gets 403, as with the tracker.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed

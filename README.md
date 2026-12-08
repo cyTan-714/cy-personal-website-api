@@ -50,6 +50,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 
 | Method | Path | Returns |
 |---|---|---|
+| GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle) and `isYours`; with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
 | GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
 | POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
 | GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |

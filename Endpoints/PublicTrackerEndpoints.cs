@@ -153,10 +153,14 @@ public static class PublicTrackerEndpoints
     internal static async Task<PublicFeed> LoadOlderAsync(
         AppDbContext db, string userId, Viewer viewer, DateTimeOffset? before, int? beforeId, int? limit)
     {
-        var history = await DashboardEndpoints.LoadRowsAsync(db, VisibleSessions(db.TrainingSessions, userId, viewer));
         var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
-        return await LoadFeedAsync(db, userId, viewer, RecordsBySession(history), before?.UtcDateTime, beforeId, take);
+        return await LoadFeedAsync(db, userId, viewer, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take);
     }
+
+    // The records each of one account's sessions set, by session id, worked out from only the sessions
+    // this viewer can see (see RecordsBySession). The Community feed uses it for each author.
+    internal static async Task<ILookup<int, PersonalRecord>> RecordsForAsync(AppDbContext db, string userId, Viewer viewer) =>
+        RecordsBySession(await DashboardEndpoints.LoadRowsAsync(db, VisibleSessions(db.TrainingSessions, userId, viewer)));
 
     // One account's sessions this viewer may see (see SessionAccess.cs). Every query for the page
     // starts from here, so the numbers and the feed always agree on which sessions there are.

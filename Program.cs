@@ -256,5 +256,6 @@ app.MapPlaceSessionEndpoints();
 // and only the sessions the owner has shared.
 app.MapPublicTrackerEndpoints();
 app.MapMemberPageEndpoints();
+app.MapFeedEndpoints();
 
 app.Run();
