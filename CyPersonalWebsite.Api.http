@@ -1115,3 +1115,19 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
 
 # - and kudos on your own session: 400
 PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos
+
+###
+
+# Place pages know which sessions are yours (Part 50). Signed in as the test account, your own sessions
+# at BUMP Jaya One have "isYours": true and everyone else's false.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# In the visitors' view, every session has "isYours": false
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions?asVisitor=true
+
+###
+
+# Signed out (send the log-out request above first): every session has "isYours": false too
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions

@@ -11,8 +11,10 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // there are in all, and Viewer says which view it is.
 public record PlaceSessionsResponse(Viewer Viewer, int Count, List<PlaceSession> Sessions, bool HasMore);
 
-// A session at a place, the same as on the tracker page, with who it's by
-public record PlaceSession(PublicSession Session, SessionAuthor Author);
+// A session at a place, the same as on the tracker page, with who it's by. IsYours marks the caller's own
+// sessions, so the site can show "You" and leave out the Kudos button (you can't give your own kudos).
+// It's always false for visitors and in the visitors' view, and it only ever tells you about your own.
+public record PlaceSession(PublicSession Session, SessionAuthor Author, bool IsYours);
 
 // Who logged a session: their display name, never their email (null if they haven't set one),
 // whether they're the site's owner, whose log is the tracker page, and their handle, for a link to
@@ -60,7 +62,10 @@ public static class PlaceSessionEndpoints
                 records[authorId] = await ClimbRecordsAsync(db, authorId, viewer);
             }
 
-            var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), KudosEndpoints.GiverId(user, viewer));
+            // The signed-in member looking (null for visitors and the visitors' view): whether they gave
+            // each session kudos, and which sessions are theirs
+            var memberId = KudosEndpoints.GiverId(user, viewer);
+            var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), memberId);
 
             return Results.Ok(new PlaceSessionsResponse(
                 viewer,
@@ -68,7 +73,8 @@ public static class PlaceSessionEndpoints
                 page.Select(s => new PlaceSession(
                         PublicTrackerEndpoints.ToPublicSession(
                             s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None)),
-                        authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown)))
+                        authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown),
+                        IsYours: memberId != null && s.UserId == memberId))
                     .ToList(),
                 HasMore: found.Count > take));
         });
