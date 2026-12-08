@@ -49,8 +49,8 @@ public record PlaceResponse(
     List<BranchResponse> OtherBranches);
 
 // A review as anyone can see it. AuthorName is the writer's display name, never their email,
-// and null if they haven't set one.
-public record ReviewResponse(int Id, string? AuthorName, int Stars, string? Text, DateTime CreatedAt, DateTime UpdatedAt, bool IsMine);
+// and null if they haven't set one. AuthorAvatar is their picture's key, null for initials.
+public record ReviewResponse(int Id, string? AuthorName, int Stars, string? Text, DateTime CreatedAt, DateTime UpdatedAt, bool IsMine, string? AuthorAvatar);
 
 public record BranchResponse(int Id, string Slug, string? Branch, string Area);
 
@@ -242,9 +242,9 @@ public static partial class PlaceEndpoints
             review.UpdatedAt = now;
             await db.SaveChangesAsync();
 
-            var authorName = await db.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstOrDefaultAsync();
+            var author = await db.Users.Where(u => u.Id == userId).Select(u => new { u.DisplayName, u.Avatar }).FirstOrDefaultAsync();
             return Results.Ok(new ReviewResponse(
-                review.Id, authorName, review.Stars, review.Text, review.CreatedAt, review.UpdatedAt, IsMine: true));
+                review.Id, author?.DisplayName, review.Stars, review.Text, review.CreatedAt, review.UpdatedAt, IsMine: true, author?.Avatar));
         });
 
         // Take your review of a place back
@@ -282,7 +282,7 @@ public static partial class PlaceEndpoints
         var reviews = await db.PlaceReviews
             .Where(r => r.PlaceId == place.Id)
             .OrderByDescending(r => r.UpdatedAt)
-            .Select(r => new ReviewResponse(r.Id, r.User.DisplayName, r.Stars, r.Text, r.CreatedAt, r.UpdatedAt, r.UserId == userId))
+            .Select(r => new ReviewResponse(r.Id, r.User.DisplayName, r.Stars, r.Text, r.CreatedAt, r.UpdatedAt, r.UserId == userId, r.User.Avatar))
             .ToListAsync();
 
         var otherBranches = await db.Places

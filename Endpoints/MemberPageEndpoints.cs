@@ -12,9 +12,10 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // nobody has, so a waiting account's handle isn't given away either.
 public record MemberPageResponse(MemberProfile Member, PublicTrackerResponse Page);
 
-// Who the page is by: their display name (null shows "A member"), their handle, and whether they're the
-// site's owner, whose page on the site is /tracker. Nothing else about the account, and never its email.
-public record MemberProfile(string? Name, string Handle, bool IsOwner);
+// Who the page is by: their display name (null shows "A member"), their handle, whether they're the
+// site's owner, whose page on the site is /tracker, and their picture's key (null for initials).
+// Nothing else about the account, and never its email.
+public record MemberProfile(string? Name, string Handle, bool IsOwner, string? Avatar);
 
 public static class MemberPageEndpoints
 {
@@ -36,7 +37,7 @@ public static class MemberPageEndpoints
             var ownerId = await SiteOwner.FindIdAsync(users, config);
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
             return Results.Ok(new MemberPageResponse(
-                new MemberProfile(member.DisplayName, member.Handle, member.Id == ownerId),
+                new MemberProfile(member.DisplayName, member.Handle, member.Id == ownerId, member.Avatar),
                 await PublicTrackerEndpoints.LoadPageAsync(db, member.Id, viewer, KudosEndpoints.GiverId(user, viewer))));
         });
 
@@ -61,17 +62,17 @@ public static class MemberPageEndpoints
     }
 
     // The approved account with this handle, or null. Handles are saved in lower case, so /u/Aina finds
-    // aina. Selects only the three fields the page needs, so nothing else about the account (its email
+    // aina. Selects only the fields the page needs, so nothing else about the account (its email
     // above all) leaves the database.
     private static Task<FoundMember?> FindAsync(AppDbContext db, string handle)
     {
         var wanted = handle.Trim().ToLowerInvariant();
         return db.Users
             .Where(u => u.Handle == wanted && u.ApprovedAt != null)
-            .Select(u => new FoundMember(u.Id, u.DisplayName, u.Handle!))
+            .Select(u => new FoundMember(u.Id, u.DisplayName, u.Handle!, u.Avatar))
             .FirstOrDefaultAsync();
     }
 
-    // The three fields FindAsync reads, and nothing more
-    private record FoundMember(string Id, string? DisplayName, string Handle);
+    // The fields FindAsync reads, and nothing more
+    private record FoundMember(string Id, string? DisplayName, string Handle, string? Avatar);
 }

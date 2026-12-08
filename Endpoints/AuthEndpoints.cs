@@ -22,6 +22,9 @@ public record DisplayNameRequest(string? DisplayName);
 // A new handle, or null (or blank) to clear it and have no page
 public record HandleRequest(string? Handle);
 
+// A new picture, such as "kettlebell-sky", or null (or blank) for your initials on green
+public record AvatarRequest(string? Avatar);
+
 // Whether a handle could be yours, for the site to say so as you type: the handle as it would be
 // saved (lower case), Available, and Error when it breaks a rule. Your own handle counts as available.
 public record HandleCheckResponse(string? Handle, bool Available, string? Error);
@@ -29,8 +32,8 @@ public record HandleCheckResponse(string? Handle, bool Available, string? Error)
 // What the API sends back about a user. Never the password hash. IsOwner says the account has the
 // Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats. Approved is
 // false while the account waits for the owner (see Data/MemberApproval.cs). Handle is your page's
-// address, or null when you haven't chosen one.
-public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle);
+// address, or null when you haven't chosen one. Avatar is your picture's key, or null for initials.
+public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar);
 
 public static class AuthEndpoints
 {
@@ -117,7 +120,7 @@ public static class AuthEndpoints
 
             // The same answer for a new email and a taken one: what the person sent, with no account
             // details. A new account isn't the owner yet: the role is given when the API starts.
-            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null));
+            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null, Avatar: null));
         }).RequireRateLimiting("auth");
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
@@ -248,7 +251,7 @@ public static class AuthEndpoints
             // IsOwner comes from the login cookie, where the Owner policy looks too, so the site never
             // shows the stats link to someone the API would turn away
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, approved || isOwner, user.Handle));
+            return Results.Ok(ToResponse(user, isOwner, approved || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
         // Change or clear your display name: the name other people see on your public sessions,
@@ -279,7 +282,7 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner, user.Handle));
+            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
         // Could this handle be yours? For the site's field, as you type. It says only whether the
@@ -343,11 +346,47 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner, user.Handle));
+            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
+        }).RequireAuthorization();
+
+        // Choose your picture: one of the site's icons on a colour, such as "kettlebell-sky" (the keys
+        // are in Data/Avatars.cs). null or blank goes back to your initials on green. Answers like /me.
+        // Approved members only, like the handle: other people only see you once you're let in.
+        auth.MapPut("/avatar", async (AvatarRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var (avatar, error) = Avatars.Clean(request.Avatar);
+            if (error is not null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["Avatar"] = [error],
+                });
+            }
+
+            user.Avatar = avatar;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                return Results.ValidationProblem(ToErrors(result));
+            }
+
+            var isOwner = principal.IsInRole(SiteOwner.Role);
+            return Results.Ok(ToResponse(user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization();
 
         return app;
     }
+
+    // What /me and the endpoints that change your account answer with: your own account, so the email
+    // is allowed here (one of the two places it may be sent; see "Member privacy" in CLAUDE.md)
+    private static UserResponse ToResponse(AppUser user, bool isOwner, bool approved) =>
+        new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar);
 
     // The same words for a handle someone has and one of the site's own, so neither says more
     private const string HandleTaken = "That handle is taken. Try another.";

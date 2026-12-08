@@ -13,7 +13,8 @@ public record MemberResponse(
     string? HowYouKnowMe,
     DateTime CreatedAt,
     DateTime? ApprovedAt,
-    bool IsOwner);
+    bool IsOwner,
+    string? Avatar);
 
 // The accounts waiting for approval, oldest first, and the approved ones, most recently approved first
 public record MembersResponse(List<MemberResponse> Waiting, List<MemberResponse> Approved);
@@ -35,13 +36,13 @@ public static class MemberEndpoints
             var waiting = await confirmed
                 .Where(u => u.ApprovedAt == null)
                 .OrderBy(u => u.CreatedAt)
-                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId))
+                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId, u.Avatar))
                 .ToListAsync();
 
             var approved = await confirmed
                 .Where(u => u.ApprovedAt != null)
                 .OrderByDescending(u => u.ApprovedAt)
-                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId))
+                .Select(u => new MemberResponse(u.Id, u.Email ?? "", u.DisplayName, u.HowYouKnowMe, u.CreatedAt, u.ApprovedAt, u.Id == ownerId, u.Avatar))
                 .ToListAsync();
 
             return Results.Ok(new MembersResponse(waiting, approved));

@@ -1131,3 +1131,62 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions?asVi
 
 # Signed out (send the log-out request above first): every session has "isYours": false too
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# ---------- Avatars (Part 52, sign in as the test account first, at the top) ----------
+
+# 1. Choose a picture. The answer is the same as /me, with "avatar": "kettlebell-sky"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "Kettlebell-Sky" }
+
+###
+
+# 2. /me now says it too
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# 3. Your initials on a colour is a choice as well: "avatar": "initials-violet"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "initials-violet" }
+
+###
+
+# 4. Something that isn't on the list: 400 "Pick one of the pictures and colours shown."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": "https://example.com/me.png" }
+
+###
+
+# 5. Pick a picture again (request 1), then everywhere other people see you has it, never an email:
+# - the feed: each "author" has "avatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# - a place's sessions: each "author" has "avatar"; and the place's reviews have "authorAvatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one
+
+###
+
+# - your page, if you have a handle: "member" has "avatar"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/aina_climbs
+
+###
+
+# 6. Back to your initials on green: "avatar": null. "initials-emerald" does the same.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/avatar
+Content-Type: application/json
+
+{ "avatar": null }
