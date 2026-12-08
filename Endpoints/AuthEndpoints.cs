@@ -2,6 +2,7 @@ using System.Security.Claims;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace CyPersonalWebsite.Api.Endpoints;
@@ -18,10 +19,18 @@ public record ResendConfirmationRequest(string? Email);
 // A new display name, or null (or blank) to clear it
 public record DisplayNameRequest(string? DisplayName);
 
+// A new handle, or null (or blank) to clear it and have no page
+public record HandleRequest(string? Handle);
+
+// Whether a handle could be yours, for the site to say so as you type: the handle as it would be
+// saved (lower case), Available, and Error when it breaks a rule. Your own handle counts as available.
+public record HandleCheckResponse(string? Handle, bool Available, string? Error);
+
 // What the API sends back about a user. Never the password hash. IsOwner says the account has the
 // Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats. Approved is
-// false while the account waits for the owner (see Data/MemberApproval.cs).
-public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved);
+// false while the account waits for the owner (see Data/MemberApproval.cs). Handle is your page's
+// address, or null when you haven't chosen one.
+public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle);
 
 public static class AuthEndpoints
 {
@@ -108,7 +117,7 @@ public static class AuthEndpoints
 
             // The same answer for a new email and a taken one: what the person sent, with no account
             // details. A new account isn't the owner yet: the role is given when the API starts.
-            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false));
+            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null));
         }).RequireRateLimiting("auth");
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
@@ -239,7 +248,7 @@ public static class AuthEndpoints
             // IsOwner comes from the login cookie, where the Owner policy looks too, so the site never
             // shows the stats link to someone the API would turn away
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, approved || isOwner));
+            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, approved || isOwner, user.Handle));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
         // Change or clear your display name: the name other people see on your public sessions,
@@ -270,11 +279,84 @@ public static class AuthEndpoints
             }
 
             var isOwner = principal.IsInRole(SiteOwner.Role);
-            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner));
+            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner, user.Handle));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
+
+        // Could this handle be yours? For the site's field, as you type. It says only whether the
+        // handle is free, never anything about who has it. Approved members only, like having a page.
+        auth.MapGet("/handle/check", async (string? handle, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var (clean, error) = Handles.Clean(handle, user.Email);
+            if (error is not null || clean is null)
+            {
+                return Results.Ok(new HandleCheckResponse(clean, Available: false, error));
+            }
+
+            var free = clean == user.Handle || await IsFreeAsync(clean, user.Id, users);
+            return Results.Ok(new HandleCheckResponse(clean, free, free ? null : HandleTaken));
+        }).RequireAuthorization();
+
+        // Choose, change or clear your handle: your page's address, tancheeyang.com/u/<handle>. null or
+        // blank clears it, and your page goes away. 409 when someone else has it (or it's one of the
+        // site's own words). Answers like /me. Approved members only: a waiting account has no page.
+        auth.MapPut("/handle", async (HandleRequest request, ClaimsPrincipal principal, UserManager<AppUser> users) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var (handle, error) = Handles.Clean(request.Handle, user.Email);
+            if (error is not null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["Handle"] = [error],
+                });
+            }
+
+            if (handle is not null && handle != user.Handle && !await IsFreeAsync(handle, user.Id, users))
+            {
+                return Results.Problem(HandleTaken, statusCode: StatusCodes.Status409Conflict);
+            }
+
+            user.Handle = handle;
+            try
+            {
+                var result = await users.UpdateAsync(user);
+                if (!result.Succeeded)
+                {
+                    return Results.ValidationProblem(ToErrors(result));
+                }
+            }
+            catch (DbUpdateException)
+            {
+                // Someone saved the same handle a moment ago: the unique index caught it
+                return Results.Problem(HandleTaken, statusCode: StatusCodes.Status409Conflict);
+            }
+
+            var isOwner = principal.IsInRole(SiteOwner.Role);
+            return Results.Ok(new UserResponse(user.Email ?? "", user.DisplayName, isOwner, user.ApprovedAt is not null || isOwner, user.Handle));
+        }).RequireAuthorization();
 
         return app;
     }
+
+    // The same words for a handle someone has and one of the site's own, so neither says more
+    private const string HandleTaken = "That handle is taken. Try another.";
+
+    // Whether no other account has this handle and it isn't one of the site's words. The database
+    // only answers yes or no, so nothing about the other account leaves it.
+    private static async Task<bool> IsFreeAsync(string handle, string userId, UserManager<AppUser> users) =>
+        !Handles.IsReserved(handle)
+        && !await users.Users.AnyAsync(u => u.Handle == handle && u.Id != userId);
 
     // Identity's two "taken" errors. The user name is the email too, so a taken email gives both.
     private static bool IsEmailTaken(IdentityError error) =>

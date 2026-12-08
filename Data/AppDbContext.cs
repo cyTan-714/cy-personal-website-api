@@ -56,6 +56,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // The database's own default, so accounts that existed before this column get today's
             // date rather than year 1, which the clean-up of unconfirmed accounts would take as ancient
             users.Property(user => user.CreatedAt).HasDefaultValueSql("now()");
+            // One account per handle. Postgres treats every NULL as different, so any number of accounts
+            // can have no handle. Handles are saved in lower case, so this also stops Aina next to aina.
+            users.HasIndex(user => user.Handle).IsUnique();
         });
         builder.Entity<IdentityRole>(roles =>
         {

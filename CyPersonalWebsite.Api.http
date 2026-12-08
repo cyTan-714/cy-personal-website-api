@@ -945,3 +945,57 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/display-name
 Content-Type: application/json
 
 { "displayName": "cy@tancheeyang" }
+
+###
+
+# ---------- Handles (Part 42, sign in as the test account first, above) ----------
+
+# 1. Is a handle free? available is true, and handle comes back in lower case
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=Aina_Climbs
+
+###
+
+# 2. Too short, or with a dot: available is false, with an error
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=a.b
+
+###
+
+# 3. The start of your own email (test@example.com): turned down, since it would give your email away
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=test
+
+###
+
+# 4. Choose one. The answer is the same as /me, with "handle": "aina_climbs"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "Aina_Climbs" }
+
+###
+
+# 5. One of the site's own words: 409 "That handle is taken. Try another."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "admin" }
+
+###
+
+# 6. Breaks a rule: 400 with errors.Handle
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "me@example" }
+
+###
+
+# 7. Clear it: no handle, no page
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": null }
+
+###
+
+# 8. Taken by someone else: choose "aina_climbs" again (request 4), then sign in as the second
+# account (further up) and send request 4 once more: 409

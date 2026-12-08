@@ -64,6 +64,11 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
 
+                    b.Property<string>("Handle")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("handle");
+
                     b.Property<string>("HowYouKnowMe")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -114,6 +119,10 @@ namespace CyPersonalWebsite.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_asp_net_users");
+
+                    b.HasIndex("Handle")
+                        .IsUnique()
+                        .HasDatabaseName("ix_asp_net_users_handle");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("ix_asp_net_users_normalized_email");
