@@ -23,5 +23,5 @@ The API for my personal site and its exercise tracker: ASP.NET Core minimal APIs
 - Only two places may return an email: GET /api/auth/me (your own account) and the owner-only /api/members endpoints. Anywhere else that shows a person uses their display name, or nothing ("A member" on the site), never their email, username or anything made from the email (such as the part before the @).
 - Never put a whole AppUser, or its Email or UserName, in a response other people get. Select only the fields you need, the way PlaceSessionEndpoints selects just Id and DisplayName.
 - No endpoint may tell a stranger whether an email has an account. Sign-up, sign-in, confirmation and password reset all answer the same either way; only the address's owner hears about it, by email.
-- Display names can't contain @ (Data/DisplayNames.cs), so nobody shows their email by mistake. Future handles (/u/handle) are chosen by the member, never made from their email.
+- Display names can't contain @ (Data/DisplayNames.cs), so nobody shows their email by mistake. Handles (/u/handle, Data/Handles.cs) are chosen by the member, never made from their email: only letters, numbers and _, and never the part of their email before the @.
 - Check this rule in every part that touches accounts, users or anything other people can see.

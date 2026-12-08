@@ -84,7 +84,8 @@ public record SessionListItem(
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
 // set when the hardest problem you sent beats every send from your earlier sessions in the same
-// grade system ("First 7 dots"). Comments are oldest first.
+// grade system ("First 7 dots"). Comments are oldest first. Kudos lists who gave this session kudos,
+// oldest first, by display name and handle (see KudosEndpoints.cs).
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -106,7 +107,8 @@ public record SessionResponse(
     int Flashes,
     string? HardestSend,
     ClimbRecordResponse? ClimbRecord,
-    List<CommentResponse> Comments);
+    List<CommentResponse> Comments,
+    List<KudosGiver> Kudos);
 
 public record SessionExerciseResponse(int ExerciseId, string Name, Equipment Equipment, string? Note, List<SessionSetResponse> Sets);
 
@@ -488,6 +490,7 @@ public static class SessionEndpoints
             .ThenBy(c => c.Id)
             .Select(c => new CommentResponse(c.Id, c.Text, c.CreatedAt))
             .ToListAsync();
+        var kudos = await KudosEndpoints.GiversAsync(db, [session.Id]);
 
         return new SessionResponse(
             session.Id,
@@ -510,7 +513,8 @@ public static class SessionEndpoints
             Flashes(session),
             HardestSend(session),
             climbRecord,
-            comments);
+            comments,
+            kudos.GetValueOrDefault(session.Id) ?? []);
     }
 
     // A gym session's exercises with their sets in order, and the records it set compared with

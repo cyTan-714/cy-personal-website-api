@@ -28,7 +28,9 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | POST | `/api/auth/reset-password` | Sets a new `password` from the link's `userId` and `token` (204), lifts a lockout, signs the account out elsewhere and emails them that it changed. 400 with `detail` if the link has expired (after an hour) or was used; 400 with `errors` if the password breaks a rule |
 | POST | `/api/auth/logout` | Signs out |
 | PUT | `/api/auth/display-name` | Changes or clears (`null` or blank) your display name, the name other people see on your public sessions and reviews. Up to 40 characters, without @. Answers like `/api/auth/me`. Works for accounts still waiting, too |
-| GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner), or 401. Works for accounts still waiting, too |
+| GET | `/api/auth/handle/check?handle=aina` | Approved members. Whether a handle could be yours, for the site to say as you type: `handle` as it would be saved (lower case), `available`, and `error` when it breaks a rule. Your own handle counts as available. Never says who has a handle |
+| PUT | `/api/auth/handle` | Approved members. Chooses, changes or clears (`null` or blank) your handle, your page's address (`/u/aina`). 3 to 20 letters, numbers and `_`, saved in lower case; not the start of your email. 409 when it's taken or one of the site's own words. Answers like `/api/auth/me` |
+| GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner) and `handle` (your page's address, or null), or 401. Works for accounts still waiting, too |
 | GET | `/api/members` | Owner only. Accounts that confirmed their email: `waiting` (oldest first) and `approved` (most recently approved first), each with its email, display name, `howYouKnowMe`, `createdAt` and `approvedAt` |
 | GET | `/api/members/waiting-count` | Owner only. `{ "count": 2 }`: how many accounts are waiting, for the badge on the Members link |
 | POST | `/api/members/{id}/approve` | Owner only. Lets the account in and emails them (204). Approving twice changes nothing |
@@ -38,14 +40,17 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/grading` | The grade systems (BUMP dots, V-scale, Font) with their grades, easiest first. BUMP's dots come with Gear Loop's rough V and Font estimates |
 | GET | `/api/places` | Every bouldering place with its rating. Signed in, the ones you've climbed at come first, with your last visit and your own rating |
 | GET | `/api/places/{slug}` | One place, e.g. `/api/places/bump-jaya-one`, with its reviews and its other branches |
-| GET | `/api/places/{slug}/sessions?before=&beforeId=&limit=10` | The sessions at a place that the caller may see, from everyone, newest first, each with who it's by (a display name, never an email); `count` is how many in all, with `hasMore`. The same visibility rule as the tracker page, and `?asVisitor=true` |
+| GET | `/api/places/{slug}/sessions?before=&beforeId=&limit=10` | The sessions at a place that the caller may see, from everyone, newest first, each with who it's by (a display name, never an email, and their handle for a link, or null); `count` is how many in all, with `hasMore`. The same visibility rule as the tracker page, and `?asVisitor=true` |
 | GET | `/api/public/tracker` | My tracker page as the caller may see it: the streak, a year of activity, personal records, the grade pyramid and the latest sessions. Visitors get the summary and public sessions; members (signed in) the community ones too, all in full. `?asVisitor=true` shows a member the visitors' view. 404 until `Site:OwnerEmail` is set |
 | GET | `/api/public/tracker/sessions?before=&beforeId=&limit=10` | Older sessions for that page, newest first, with `hasMore`. The same viewer rule and `asVisitor` |
+| GET | `/api/u/{handle}` | A member's page, such as `/api/u/aina`: `member` (display name, handle, `isOwner`) and `page`, the same as `/api/public/tracker` for that member, as the caller may see it. Handles are matched in lower case. 404 for a handle nobody approved has. `?asVisitor=true` as on the tracker page |
+| GET | `/api/u/{handle}/sessions?before=&beforeId=&limit=10` | Older sessions for that page, newest first, with `hasMore`. The same viewer rule and `asVisitor` |
 
 ### Exercise tracker (signed-in only)
 
 | Method | Path | Returns |
 |---|---|---|
+| GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle), `isYours` and, on your own, `kudosFrom` (who gave kudos); with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
 | GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
 | POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
 | GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |
@@ -63,11 +68,13 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
 | GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals and `recordCount`, how many personal records each one set (for History's PR badge). `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
-| GET | `/api/sessions/{id}` | One session with its sets, volume and records |
+| GET | `/api/sessions/{id}` | One session with its sets, volume and records, and `kudos`: who gave it kudos (display name and handle), oldest first |
 | POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
 | PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
 | PUT | `/api/sessions/{id}/visibility` | Changes who can see a session: `private`, `community`, `summary` (public summary) or `public` |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
+| PUT | `/api/sessions/{id}/kudos` | Gives kudos to someone else's session that members may see (Community, Public summary or Public), once: sending it again changes nothing. Answers `{ "count", "gave" }`. 404 for a session members can't see, 400 for your own |
+| DELETE | `/api/sessions/{id}/kudos` | Takes your kudos back. Answers `{ "count", "gave" }` |
 | POST | `/api/sessions/{id}/comments` | Adds a comment to one of your sessions |
 | DELETE | `/api/sessions/{id}/comments/{commentId}` | Deletes one of your comments |
 | POST | `/api/places` | Adds a bouldering place. Places are public. 409, with the existing id, if the name and branch are taken |
@@ -138,7 +145,7 @@ Signing up takes three steps before someone counts as a member:
 
 **Forgot password:** `/api/auth/forgot-password` emails a link that works for an hour and only once (`Data/PasswordResetTokens.cs`). Setting the new password changes the account's security stamp, so its other sign-ins stop working within 5 minutes: Identity checks each login cookie against its account that often (`SecurityStampValidatorOptions` in `Program.cs`).
 
-**Privacy:** a member's email (which is also their Identity user name) is never shown to visitors or other members. Only `/api/auth/me` (your own) and the owner's `/api/members` return it; everything other people see shows the display name, which can't contain @ (`Data/DisplayNames.cs`). No endpoint tells a stranger whether an email has an account: signing up with a taken email answers like a new one, and the account's owner gets an email instead (their confirmation link again if it isn't confirmed yet, or "You already have an account" with links to sign in and reset the password). The full rule is in CLAUDE.md.
+**Privacy:** a member's email (which is also their Identity user name) is never shown to visitors or other members. Only `/api/auth/me` (your own) and the owner's `/api/members` return it; everything other people see shows the display name, which can't contain @ (`Data/DisplayNames.cs`). A handle (`Data/Handles.cs`) is chosen by the member, can only hold letters, numbers and `_`, and can't be the part of their email before the @. No endpoint tells a stranger whether an email has an account: signing up with a taken email answers like a new one, and the account's owner gets an email instead (their confirmation link again if it isn't confirmed yet, or "You already have an account" with links to sign in and reset the password). The full rule is in CLAUDE.md.
 
 The owner never has to confirm or wait: the API marks that account confirmed and approved each time it starts. Accounts made before approval existed were all marked confirmed and approved by the migration that added it.
 

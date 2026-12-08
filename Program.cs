@@ -255,5 +255,8 @@ app.MapPlaceSessionEndpoints();
 // The public tracker page. Anyone can read it: it shows the site owner's log (Site:OwnerEmail),
 // and only the sessions the owner has shared.
 app.MapPublicTrackerEndpoints();
+app.MapMemberPageEndpoints();
+app.MapFeedEndpoints();
+app.MapKudosEndpoints();
 
 app.Run();

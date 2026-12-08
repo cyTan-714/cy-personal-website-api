@@ -945,3 +945,173 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/display-name
 Content-Type: application/json
 
 { "displayName": "cy@tancheeyang" }
+
+###
+
+# ---------- Handles (Part 42, sign in as the test account first, above) ----------
+
+# 1. Is a handle free? available is true, and handle comes back in lower case
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=Aina_Climbs
+
+###
+
+# 2. Too short, or with a dot: available is false, with an error
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=a.b
+
+###
+
+# 3. The start of your own email (test@example.com): turned down, since it would give your email away
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle/check?handle=test
+
+###
+
+# 4. Choose one. The answer is the same as /me, with "handle": "aina_climbs"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "Aina_Climbs" }
+
+###
+
+# 5. One of the site's own words: 409 "That handle is taken. Try another."
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "admin" }
+
+###
+
+# 6. Breaks a rule: 400 with errors.Handle
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "me@example" }
+
+###
+
+# 7. Clear it: no handle, no page
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": null }
+
+###
+
+# 8. Taken by someone else: choose "aina_climbs" again (request 4), then sign in as the second
+# account (further up) and send request 4 once more: 409
+
+###
+
+# ---------- Member pages (Part 43) ----------
+
+# First give the test account (the owner on your computer) a handle: sign in as it (above), then
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": "cy" }
+
+###
+
+# The page, signed in: "member": { "name": ..., "handle": "cy", "isOwner": true } and "page", the same
+# numbers and feed as /api/public/tracker with "viewer": "member". Never an email.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/cy
+
+###
+
+# Capitals find the same page, and asVisitor gives "viewer": "visitor", the summary and public
+# sessions only, exactly like /api/public/tracker?asVisitor=true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/CY?asVisitor=true
+
+###
+
+# Older sessions, two at a time, with "hasMore"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/cy/sessions?limit=2
+
+###
+
+# A handle nobody has: 404
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/nobody_here
+
+###
+
+# Place sessions now say each author's handle: { "name": ..., "isOwner": true, "handle": "cy" }
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/places/bump-jaya-one/sessions
+
+###
+
+# Clear the handle again: /api/u/cy is then 404
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/handle
+Content-Type: application/json
+
+{ "handle": null }
+
+###
+
+# ---------- The Community feed (Part 44, signed in as an approved member) ----------
+
+# Everyone's shared sessions, newest first: the Community, Public summary and Public ones, all in full
+# (a member sees summary sessions in full too). Only me sessions never show, and there are no notes or
+# comments. Each has "author" ({ "name", "isOwner", "handle" }, never an email) and "isYours".
+# With the sessions above: Saturday's bouldering (Community), Thursday's push day, Wednesday's
+# bouldering and last Thursday's push day; Tuesday's private leg day isn't there.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
+
+###
+
+# The latest 3, as Home shows them, with "hasMore": true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# The next page: the ones before the last session above, by its startedAt and id (copy them from the
+# answer above)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?before=2026-12-02T11:30:00Z&beforeId=4&limit=3
+
+###
+
+# Signed out: 401. A waiting account gets 403, as with the tracker.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/logout
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
+
+###
+
+# ---------- Kudos (Part 45) ----------
+# Every session other people see now has "kudosCount" and "gaveKudos" (on /api/feed, /api/u/{handle},
+# /api/public/tracker and place pages). Kudos go on someone else's session, so sign in as the second
+# account (further up), which must be approved, then open the feed and pick one of the test account's
+# shared sessions. Its id is 3 below; change it to one from your feed.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# Give kudos: { "count": 1, "gave": true }. Send it again: still 1.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos
+
+###
+
+# Take it back: { "count": 0, "gave": false }
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos
+
+###
+
+# A session members can't see (an Only me one, such as Tuesday's leg day) or that doesn't exist: 404
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/99999/kudos
+
+###
+
+# Give kudos again (request 2), sign in as the test account (top of the file), then:
+# - your own session lists who gave it: "kudos": [{ "name": ..., "handle": ... }], never an email
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3
+
+###
+
+# - in the feed, your own card has "kudosFrom" with the same names
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=3
+
+###
+
+# - and kudos on your own session: 400
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/3/kudos

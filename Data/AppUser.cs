@@ -13,6 +13,11 @@ public class AppUser : IdentityUser
     // The name the site shows, such as "Chee Yang"
     public string? DisplayName { get; set; }
 
+    // Your page's address, such as "aina" for tancheeyang.com/u/aina. Null until you choose one, and
+    // without one you have no page. Always lower case and unique (see Data/Handles.cs).
+    [MaxLength(Handles.MaxLength)]
+    public string? Handle { get; set; }
+
     // What the person wrote in "How do you know me?" when signing up, for the owner to read before
     // approving. Empty for accounts made before sign-up asked.
     [MaxLength(MemberApproval.HowYouKnowMeMaxLength)]
