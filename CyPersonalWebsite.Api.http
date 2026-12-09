@@ -1406,3 +1406,115 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
 # 11. The Community feed: the hike is there (it's Community) with "distanceM" and "elevationGainM".
 # The treadmill run is Only me, so it isn't.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=5
+
+###
+
+# ---------- Routes (Part 62, still signed in as the test account) ----------
+# A made-up run: five points straight up a street, about 300 m apart, two minutes each. The site will
+# send every point of a GPX file the same way: [latitude, longitude, height in m, seconds since start].
+
+# 12. Save a run with its route. It says "distanceM": 5000, but the route is only about 1.2 km, so the
+# answer has the route's own numbers: "distanceM": 1201, "elevationGainM": 45 (up 10, 15, then a 5 m
+# dip, then 20) and "hasRoute": true. Note its id for requests 13 and 16.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a10",
+  "type": "run",
+  "title": "Route test run",
+  "startedAt": "2026-12-08T22:00:00Z",
+  "endedAt": "2026-12-08T22:08:00Z",
+  "visibility": "private",
+  "distanceM": 5000,
+  "route": [
+    [3.1390, 101.6869, 50, 0],
+    [3.1417, 101.6869, 60, 120],
+    [3.1444, 101.6869, 75, 240],
+    [3.1471, 101.6869, 70, 360],
+    [3.1498, 101.6869, 90, 480]
+  ]
+}
+
+###
+
+# 13. Its route, for the map. Put the run's id from request 12 in place of 0. "points" has only 2 of the
+# 5: the run is a straight line, so the three in the middle are within 2 m of it and thinned away.
+# "splits": the first km in 400 s with 25 m up, then the last 201 m in 80 s with 20 m up.
+# "sentPoints": 5.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0/route
+
+###
+
+# 14. A gym session can't have a route: 400, pointing at route
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a11",
+  "title": "Push day",
+  "startedAt": "2026-12-08T22:00:00Z",
+  "endedAt": "2026-12-08T23:00:00Z",
+  "visibility": "private",
+  "exercises": [{ "exerciseId": 1, "sets": [{ "weightKg": 40, "reps": 8, "done": true }] }],
+  "route": [
+    [3.1390, 101.6869, 50, 0],
+    [3.1417, 101.6869, 60, 120],
+    [3.1444, 101.6869, 75, 240],
+    [3.1471, 101.6869, 70, 360],
+    [3.1498, 101.6869, 90, 480]
+  ]
+}
+
+###
+
+# 15. The route's last point is 8 minutes in, but the run ends after 5: 400, pointing at route
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a12",
+  "type": "run",
+  "title": "Route test run",
+  "startedAt": "2026-12-08T22:00:00Z",
+  "endedAt": "2026-12-08T22:05:00Z",
+  "visibility": "private",
+  "route": [
+    [3.1390, 101.6869, 50, 0],
+    [3.1417, 101.6869, 60, 120],
+    [3.1444, 101.6869, 75, 240],
+    [3.1471, 101.6869, 70, 360],
+    [3.1498, 101.6869, 90, 480]
+  ]
+}
+
+###
+
+# 16. Change the run and claim 9.9 km: 200, but "distanceM" stays 1201, because it comes from the route.
+# Put the run's id from request 12 in place of 0.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0
+Content-Type: application/json
+
+{
+  "title": "Route test run",
+  "startedAt": "2026-12-08T22:00:00Z",
+  "endedAt": "2026-12-08T22:08:00Z",
+  "visibility": "private",
+  "distanceM": 9900
+}
+
+###
+
+# 17. A point that isn't a real place (longitude 200): 400, pointing at route
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a13",
+  "type": "run",
+  "title": "Route test run",
+  "startedAt": "2026-12-08T22:00:00Z",
+  "endedAt": "2026-12-08T22:08:00Z",
+  "visibility": "private",
+  "route": [[3.1390, 101.6869, null, 0], [3.1417, 200, null, 120]]
+}

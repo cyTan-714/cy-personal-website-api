@@ -96,6 +96,10 @@ public class TrainingSession
     public List<SessionClimb> Climbs { get; set; } = [];
 
     public List<SessionComment> Comments { get; set; } = [];
+
+    // Runs and hikes from a GPX file: the route (see SessionRoute.cs). Null for everything else, and for a
+    // run or hike added by hand. Lists never load it; only GET /api/sessions/{id}/route does.
+    public SessionRoute? Route { get; set; }
 }
 
 // One exercise done in a session

@@ -12,8 +12,11 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // Type says which kind it is, and is "gym" when left out. A gym session has Exercises. A bouldering
 // session has a PlaceId, Climbs, and the GradeSystem the climbs are graded in (left out, it's the
 // place's own). A run or a hike has DistanceM (in metres), an EndedAt (how long it took), and
-// ElevationGainM if you know how much it climbed. Those two come last and can be left out, so the
-// site's older code, which never sends them, keeps working.
+// ElevationGainM if you know how much it climbed. A run or hike imported from a GPX file also has its
+// Route: every point as [latitude, longitude, height in metres, seconds since the start], with height
+// and seconds null when the file has none. Then the API works out the distance and climb from the route
+// itself, and those replace the ones sent. The new fields come last and can be left out, so the site's
+// older code, which never sends them, keeps working.
 public record SaveSessionRequest(
     Guid ClientId,
     int? WorkoutId,
@@ -28,7 +31,8 @@ public record SaveSessionRequest(
     GradeSystem? GradeSystem,
     List<SessionClimbRequest>? Climbs,
     int? DistanceM = null,
-    int? ElevationGainM = null);
+    int? ElevationGainM = null,
+    List<double?[]>? Route = null);
 
 public record SessionExerciseRequest(int ExerciseId, string? Note, List<SessionSetRequest> Sets);
 
@@ -95,7 +99,8 @@ public record SessionListItem(
 // set when the hardest problem you sent beats every send from your earlier sessions in the same
 // grade system ("First 7 dots"). Comments are oldest first. Kudos lists who gave this session kudos,
 // oldest first, by display name and handle (see KudosEndpoints.cs). DistanceM and ElevationGainM are a
-// run's or hike's, and null for the others.
+// run's or hike's, and null for the others. HasRoute says a run or hike has a route to show on a map
+// (GET /api/sessions/{id}/route).
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -120,7 +125,17 @@ public record SessionResponse(
     List<CommentResponse> Comments,
     List<KudosGiver> Kudos,
     int? DistanceM,
-    int? ElevationGainM);
+    int? ElevationGainM,
+    bool HasRoute);
+
+// A run's or hike's route, for its map. Points are the thinned line, each [latitude, longitude, height
+// in metres, seconds since the start], with height and seconds null when the file had none. Splits are
+// worked out from every point the site sent (SentPoints of them), before thinning.
+public record RouteResponse(List<double?[]> Points, List<SplitResponse> Splits, int SentPoints);
+
+// One kilometre of a route: 1000 m, or less for the part after the last whole kilometre. Seconds is how
+// long it took (null when the route has no times) and ClimbM how far it went up.
+public record SplitResponse(int DistanceM, int? Seconds, int ClimbM);
 
 public record SessionExerciseResponse(int ExerciseId, string Name, Equipment Equipment, string? Note, List<SessionSetResponse> Sets);
 
@@ -179,6 +194,23 @@ public static class SessionEndpoints
             return session is null ? Results.NotFound() : Results.Ok(session);
         });
 
+        // One of your runs or hikes' route, for its map, with its km splits. 404 when it isn't yours or
+        // has no route. Only for you: other people will get routes cut by your privacy zones, in a later part.
+        sessionRoutes.MapGet("/{id:int}/route", async (int id, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            // The route and the session's distance, in one query: EF joins the two tables because the
+            // projection reaches through s.Route (like ->with('route') limited to these columns)
+            var found = await db.TrainingSessions
+                .AsNoTracking()
+                .Where(s => s.Id == id && s.UserId == userId && s.Route != null)
+                .Select(s => new { s.Route, s.DistanceM })
+                .FirstOrDefaultAsync();
+            return found?.Route is null
+                ? Results.NotFound()
+                : Results.Ok(ToRouteResponse(found.Route, found.DistanceM ?? 0));
+        });
+
         // Save a session, live or added afterwards. The answer includes any records it set,
         // compared with the sessions before it, so a past session gets the right records too.
         sessionRoutes.MapPost("/", async (SaveSessionRequest request, ClaimsPrincipal user, AppDbContext db) =>
@@ -194,6 +226,23 @@ public static class SessionEndpoints
             if (savedId is int existingId)
             {
                 return Results.Ok(await LoadResponseAsync(db, userId, existingId));
+            }
+
+            // A run's or hike's route: checked, then added up. Its own distance and climb replace any sent
+            // with it, so a run can't claim more than its route shows (see Data/SessionRoutes.cs).
+            var (routeErrors, route) = ReadRoute(request);
+            if (routeErrors is not null)
+            {
+                return Results.ValidationProblem(routeErrors);
+            }
+            if (route is not null)
+            {
+                // A copy of the request with those two changed, like array_merge($request, [...]) in PHP
+                request = request with
+                {
+                    DistanceM = route.DistanceM,
+                    ElevationGainM = route.ElevationGainM ?? request.ElevationGainM,
+                };
             }
 
             var (errors, gradeSystem) = await ValidateAsync(db, userId, request);
@@ -231,6 +280,8 @@ public static class SessionEndpoints
                 UpdatedAt = now,
                 Exercises = exercises,
                 Climbs = climbs,
+                // Saved in the same INSERT batch as the session, which gives it the session's id
+                Route = route?.Row,
             };
             db.TrainingSessions.Add(session);
             // The session with its exercises and sets, or its climbs, in one transaction:
@@ -252,6 +303,10 @@ public static class SessionEndpoints
                 return Results.NotFound();
             }
 
+            // A route's distance and climb were worked out from it, and the route itself can't be changed
+            // here, so they stay as they are whatever the request says
+            var hasRoute = await db.SessionRoutes.AnyAsync(r => r.SessionId == id);
+
             // The same checks as a new session, with the parts that can't change taken from this one
             var asSaved = new SaveSessionRequest(
                 session.ClientId,
@@ -266,8 +321,8 @@ public static class SessionEndpoints
                 request.PlaceId,
                 request.GradeSystem,
                 request.Climbs,
-                request.DistanceM,
-                request.ElevationGainM);
+                hasRoute ? session.DistanceM : request.DistanceM,
+                hasRoute ? session.ElevationGainM : request.ElevationGainM);
             var (errors, gradeSystem) = await ValidateAsync(db, userId, asSaved);
             if (errors.Count > 0)
             {
@@ -290,8 +345,8 @@ public static class SessionEndpoints
             session.Note = TrackerRules.CleanNote(request.Note);
             session.PlaceId = session.Type == SessionType.Bouldering ? request.PlaceId : null;
             session.GradeSystem = gradeSystem;
-            session.DistanceM = TrackerRules.HasDistance(session.Type) ? request.DistanceM : null;
-            session.ElevationGainM = TrackerRules.HasDistance(session.Type) ? request.ElevationGainM : null;
+            session.DistanceM = TrackerRules.HasDistance(session.Type) ? asSaved.DistanceM : null;
+            session.ElevationGainM = TrackerRules.HasDistance(session.Type) ? asSaved.ElevationGainM : null;
             session.UpdatedAt = DateTime.UtcNow;
             session.Exercises.AddRange(exercises);
             session.Climbs.AddRange(climbs);
@@ -511,6 +566,7 @@ public static class SessionEndpoints
             .Select(c => new CommentResponse(c.Id, c.Text, c.CreatedAt))
             .ToListAsync();
         var kudos = await KudosEndpoints.GiversAsync(db, [session.Id]);
+        var hasRoute = await db.SessionRoutes.AnyAsync(r => r.SessionId == session.Id);
 
         return new SessionResponse(
             session.Id,
@@ -536,7 +592,61 @@ public static class SessionEndpoints
             comments,
             kudos.GetValueOrDefault(session.Id) ?? [],
             session.DistanceM,
-            session.ElevationGainM);
+            session.ElevationGainM,
+            hasRoute);
+    }
+
+    // A route as its map needs it: the saved whole numbers back to degrees, metres and seconds, and the
+    // splits with their distances. Every split is 1000 m except the last, which is whatever is left of
+    // the session's distance.
+    private static RouteResponse ToRouteResponse(SessionRoute route, int distanceM)
+    {
+        var points = route.LatE6
+            .Select((lat, i) => new double?[]
+            {
+                lat / 1_000_000.0,
+                route.LonE6[i] / 1_000_000.0,
+                route.EleDm?[i] / 10.0,
+                route.Seconds?[i],
+            })
+            .ToList();
+        var count = route.SplitClimbM.Length;
+        var splits = route.SplitClimbM
+            .Select((climb, k) => new SplitResponse(
+                k < count - 1 ? 1000 : Math.Clamp(distanceM - 1000 * (count - 1), 1, 1000),
+                k < route.SplitSeconds.Length ? route.SplitSeconds[k] : null,
+                climb))
+            .ToList();
+        return new RouteResponse(points, splits, route.SentPoints);
+    }
+
+    // Checks a request's route and adds it up, or gives the errors to send back. No route, no work.
+    private static (Dictionary<string, string[]>? Errors, SessionRoutes.Built? Route) ReadRoute(SaveSessionRequest request)
+    {
+        if (request.Route is null)
+        {
+            return (null, null);
+        }
+
+        var problem = TrackerRules.HasDistance(request.Type)
+            ? SessionRoutes.Problem(request.Route)
+            : "Only a run or a hike has a route.";
+        if (problem is not null)
+        {
+            return (RouteError(problem), null);
+        }
+
+        var built = SessionRoutes.Build(request.Route);
+        // The last point can't come after the session ends, give or take a minute for rounding
+        if (built.LastSecond is int last
+            && request.EndedAt is DateTimeOffset ended
+            && last > (ended - request.StartedAt).TotalSeconds + 60)
+        {
+            return (RouteError("The route goes on after the session's end time."), null);
+        }
+        return (null, built);
+
+        static Dictionary<string, string[]> RouteError(string message) => new() { ["route"] = [message] };
     }
 
     // A gym session's exercises with their sets in order, and the records it set compared with
