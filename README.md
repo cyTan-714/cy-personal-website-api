@@ -2,7 +2,7 @@
 
 The backend for my personal website, [tancheeyang.com](https://tancheeyang.com). The frontend lives in [cy-personal-website](https://github.com/cyTan-714/cy-personal-website).
 
-It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym, bouldering and body weight so far, with a dashboard and a public page.
+It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, user accounts, visitor stats and my exercise tracker: the gym, bouldering, runs and hikes, and body weight, with a dashboard and a public page.
 
 ## Tech stack
 
@@ -56,7 +56,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle, `avatar`), `isYours` and, on your own, `kudosFrom` (who gave kudos); with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
-| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target, your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
+| GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target (with `runM`, `hikeM` and `climbM`, this week's runs and hikes in metres), your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`). `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
 | POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
 | GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |
 | PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is. `setUp: true` marks the first-time setup saved; left out or false changes nothing |
@@ -72,10 +72,10 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | PUT | `/api/workouts/order` | Puts your workouts in a new order |
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
-| GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals and `recordCount`, how many personal records each one set (for History's PR badge). `type` is `gym` or `bouldering` for one kind only (left out: every kind). Pages by start time and id, like the public pages |
+| GET | `/api/sessions?type=&before=&beforeId=&limit=20` | Your sessions, newest first, with their totals and `recordCount`, how many personal records each one set (for History's PR badge). `type` is `gym`, `bouldering`, `run` or `hike` for one kind only (left out: every kind). Runs and hikes have `distanceM` and `elevationGainM`. Pages by start time and id, like the public pages |
 | GET | `/api/sessions/{id}` | One session with its sets, volume and records, and `kudos`: who gave it kudos (display name, handle and `avatar`), oldest first |
-| POST | `/api/sessions` | Saves a gym or bouldering session, logged live or added afterwards with a past date. Sending the same `clientId` again returns the saved one |
-| PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets or its place and climbs |
+| POST | `/api/sessions` | Saves a gym, bouldering, run or hike session, logged live or added afterwards with a past date. A run or hike has `distanceM`, an `endedAt` and, if known, `elevationGainM`. Sending the same `clientId` again returns the saved one |
+| PUT | `/api/sessions/{id}` | Changes a saved session: title, times, note, visibility, and its exercises and sets, its place and climbs, or its distance and climb |
 | PUT | `/api/sessions/{id}/visibility` | Changes who can see a session: `private`, `community`, `summary` (public summary) or `public` |
 | DELETE | `/api/sessions/{id}` | Deletes a session |
 | PUT | `/api/sessions/{id}/kudos` | Gives kudos to someone else's session that members may see (Community, Public summary or Public), once: sending it again changes nothing. Answers `{ "count", "gave" }`. 404 for a session members can't see, 400 for your own |
@@ -112,6 +112,7 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 - **Places:** BUMP Bouldering's three branches (Jaya One, Pavilion Bukit Jalil and Sunway Square) are built in, in `Data/BuiltInPlaces.cs`, with ids 1 to 3. Places people add are numbered from 1000 and can be changed by whoever added them. Places are public: anyone can see their name, area, grading, links and reviews. Other gyms join the built-in list only once their details are confirmed.
 - **Grading:** BUMP dots (1 to 12, then Alien), the V-scale (VB to V17) and Font (3 to 9A), listed easiest first in `Data/Grading.cs`. The V and Font estimates for BUMP's dots come from Gear Loop; BUMP publishes no official conversion, so they're always labelled as estimates.
 - **Bouldering sessions:** saved through the same `POST /api/sessions` with `"type": "bouldering"`, a place and its problems: grade, attempts, sent or not yet, hold colour and a note. A send on the first go is a flash. The grades are in the place's own system unless the session picks another.
+- **Runs and hikes:** saved through the same `POST /api/sessions` with `"type": "run"` or `"hike"`, a distance in whole metres (`distanceM`, 10 m to 200 km), an end time (a run or hike always has a length, up to 24 hours) and, if you know it, how far it went up (`elevationGainM`, up to 10,000 m; left out is null, not 0). No workout, exercises, place or climbs. Anything averaging over 30 km/h is turned away as a typo. They count as sessions toward the weekly target and streak, and the dashboard adds up this week's runs, hikes and climb. GPX routes, maps and records come in later parts.
 - **Bouldering records:** a session sets one when its hardest send is harder than every problem you sent in earlier sessions in the same grade system ("First 7 dots"). Your first session in a grade system isn't a record.
 - **Comments:** you can comment on your own sessions after saving them. Comments from other people come later.
 - **Reviews:** one per person and place, with 1 to 5 stars and an optional text. Reviews show the writer's display name, never their email.

@@ -11,7 +11,9 @@ namespace CyPersonalWebsite.Api.Endpoints;
 //
 // Type says which kind it is, and is "gym" when left out. A gym session has Exercises. A bouldering
 // session has a PlaceId, Climbs, and the GradeSystem the climbs are graded in (left out, it's the
-// place's own).
+// place's own). A run or a hike has DistanceM (in metres), an EndedAt (how long it took), and
+// ElevationGainM if you know how much it climbed. Those two come last and can be left out, so the
+// site's older code, which never sends them, keeps working.
 public record SaveSessionRequest(
     Guid ClientId,
     int? WorkoutId,
@@ -24,7 +26,9 @@ public record SaveSessionRequest(
     SessionType Type,
     int? PlaceId,
     GradeSystem? GradeSystem,
-    List<SessionClimbRequest>? Climbs);
+    List<SessionClimbRequest>? Climbs,
+    int? DistanceM = null,
+    int? ElevationGainM = null);
 
 public record SessionExerciseRequest(int ExerciseId, string? Note, List<SessionSetRequest> Sets);
 
@@ -36,7 +40,8 @@ public record SessionSetRequest(decimal WeightKg, int Reps, bool Done);
 public record SessionClimbRequest(string Grade, int Attempts, bool Sent, HoldColour? HoldColour, string? Note);
 
 // What the site sends to change a saved session: the same as saving it, without the clientId, the
-// workout and the type, which can't change. The exercises and sets, or the climbs, replace the old ones.
+// workout and the type, which can't change. The exercises and sets, or the climbs, replace the old ones,
+// and so do a run's or hike's distance and climb.
 public record EditSessionRequest(
     string Title,
     DateTimeOffset StartedAt,
@@ -46,7 +51,9 @@ public record EditSessionRequest(
     List<SessionExerciseRequest>? Exercises,
     int? PlaceId,
     GradeSystem? GradeSystem,
-    List<SessionClimbRequest>? Climbs);
+    List<SessionClimbRequest>? Climbs,
+    int? DistanceM = null,
+    int? ElevationGainM = null);
 
 public record VisibilityRequest(Visibility Visibility);
 
@@ -62,7 +69,7 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // you sent (null if none). RecordCount is how many personal records the session set, by the same rules
 // as its own page: one for each exercise whose best set beat your best from earlier sessions, or one
 // for a bouldering session's first send of a new hardest grade. It's last, and new: the site's older
-// code just doesn't read it.
+// code just doesn't read it. DistanceM and ElevationGainM are a run's or hike's, and null for the others.
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -79,13 +86,16 @@ public record SessionListItem(
     int Sends,
     int Flashes,
     string? HardestSend,
-    int RecordCount);
+    int RecordCount,
+    int? DistanceM,
+    int? ElevationGainM);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
 // set when the hardest problem you sent beats every send from your earlier sessions in the same
 // grade system ("First 7 dots"). Comments are oldest first. Kudos lists who gave this session kudos,
-// oldest first, by display name and handle (see KudosEndpoints.cs).
+// oldest first, by display name and handle (see KudosEndpoints.cs). DistanceM and ElevationGainM are a
+// run's or hike's, and null for the others.
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -108,7 +118,9 @@ public record SessionResponse(
     string? HardestSend,
     ClimbRecordResponse? ClimbRecord,
     List<CommentResponse> Comments,
-    List<KudosGiver> Kudos);
+    List<KudosGiver> Kudos,
+    int? DistanceM,
+    int? ElevationGainM);
 
 public record SessionExerciseResponse(int ExerciseId, string Name, Equipment Equipment, string? Note, List<SessionSetResponse> Sets);
 
@@ -130,8 +142,8 @@ public static class SessionEndpoints
     {
         var sessionRoutes = app.MapGroup("/api/sessions").RequireAuthorization();
 
-        // Your sessions, newest first, 20 at a time: every kind, or only one with ?type=gym or
-        // ?type=bouldering. For the next page, pass the last one's startedAt and id as ?before= and
+        // Your sessions, newest first, 20 at a time: every kind, or only one with ?type=gym,
+        // ?type=bouldering, ?type=run or ?type=hike. For the next page, pass the last one's startedAt and id as ?before= and
         // &beforeId=, so sessions that started at the same moment are never skipped. ?before= on its
         // own still works the way it did, so the site keeps working while it moves to beforeId.
         sessionRoutes.MapGet("/", async (
@@ -141,7 +153,7 @@ public static class SessionEndpoints
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["type"] = ["Use gym or bouldering, or leave type out for every session."],
+                    ["type"] = ["Use gym, bouldering, run or hike, or leave type out for every session."],
                 });
             }
 
@@ -206,8 +218,10 @@ public static class SessionEndpoints
                 ClientId = request.ClientId,
                 Type = request.Type,
                 WorkoutId = workoutExists ? request.WorkoutId : null,
-                PlaceId = isGym ? null : request.PlaceId,
+                PlaceId = request.Type == SessionType.Bouldering ? request.PlaceId : null,
                 GradeSystem = gradeSystem,
+                DistanceM = TrackerRules.HasDistance(request.Type) ? request.DistanceM : null,
+                ElevationGainM = TrackerRules.HasDistance(request.Type) ? request.ElevationGainM : null,
                 Title = TrackerRules.CleanName(request.Title),
                 StartedAt = request.StartedAt.UtcDateTime,
                 EndedAt = request.EndedAt?.UtcDateTime,
@@ -251,7 +265,9 @@ public static class SessionEndpoints
                 session.Type,
                 request.PlaceId,
                 request.GradeSystem,
-                request.Climbs);
+                request.Climbs,
+                request.DistanceM,
+                request.ElevationGainM);
             var (errors, gradeSystem) = await ValidateAsync(db, userId, asSaved);
             if (errors.Count > 0)
             {
@@ -274,6 +290,8 @@ public static class SessionEndpoints
             session.Note = TrackerRules.CleanNote(request.Note);
             session.PlaceId = session.Type == SessionType.Bouldering ? request.PlaceId : null;
             session.GradeSystem = gradeSystem;
+            session.DistanceM = TrackerRules.HasDistance(session.Type) ? request.DistanceM : null;
+            session.ElevationGainM = TrackerRules.HasDistance(session.Type) ? request.ElevationGainM : null;
             session.UpdatedAt = DateTime.UtcNow;
             session.Exercises.AddRange(exercises);
             session.Climbs.AddRange(climbs);
@@ -389,7 +407,9 @@ public static class SessionEndpoints
         Sends(s),
         Flashes(s),
         HardestSend(s),
-        recordCount);
+        recordCount,
+        s.DistanceM,
+        s.ElevationGainM);
 
     // How many records each of your sessions set, by session id, among your sessions that started up to
     // `upTo` (nothing when there's no session to count). Records aren't stored, so they're worked out the
@@ -514,7 +534,9 @@ public static class SessionEndpoints
             HardestSend(session),
             climbRecord,
             comments,
-            kudos.GetValueOrDefault(session.Id) ?? []);
+            kudos.GetValueOrDefault(session.Id) ?? [],
+            session.DistanceM,
+            session.ElevationGainM);
     }
 
     // A gym session's exercises with their sets in order, and the records it set compared with
@@ -639,19 +661,34 @@ public static class SessionEndpoints
         {
             Fail("startedAt", "Check the start time.");
         }
-        // No end time is fine: a session added afterwards may not have one
+        // No end time is fine for the gym and bouldering: a session added afterwards may not have one.
+        // A run or hike always has one (see ValidateDistance). A long hike can take all day, so it
+        // gets 24 hours.
+        var longest = TrackerRules.HasDistance(request.Type) ? 24 : 12;
         if (request.EndedAt is DateTimeOffset endedAt)
         {
             var ended = endedAt.UtcDateTime;
-            if (ended < started || ended - started > TimeSpan.FromHours(12))
+            if (ended < started || ended - started > TimeSpan.FromHours(longest))
             {
-                Fail("endedAt", "A session ends after it starts, and lasts 12 hours at most.");
+                Fail("endedAt", $"A session ends after it starts, and lasts {longest} hours at most.");
             }
         }
 
         if (request.Note?.Length > 1000)
         {
             Fail("note", "Keep the note to 1,000 characters.");
+        }
+
+        if (TrackerRules.HasDistance(request.Type))
+        {
+            ValidateDistance(request, Fail);
+            return (errors, null);
+        }
+
+        // Only runs and hikes have a distance or a climb
+        if (request.DistanceM is not null || request.ElevationGainM is not null)
+        {
+            Fail("distanceM", "Only a run or a hike has a distance and a climb.");
         }
 
         if (request.Type == SessionType.Bouldering)
@@ -662,6 +699,41 @@ public static class SessionEndpoints
 
         await ValidateGymAsync(db, userId, request, Fail);
         return (errors, null);
+    }
+
+    // A run or a hike: a distance from 10 m to 200 km, how long it took, and the climb if you know it,
+    // up to 10,000 m. Nothing on foot averages over 30 km/h, so a faster one is a typo in the distance
+    // or the time (like 50 km instead of 5.0). No workout, exercises, place or climbs.
+    private static void ValidateDistance(SaveSessionRequest request, Action<string, string> fail)
+    {
+        if (request.WorkoutId is not null || request.Exercises is { Count: > 0 }
+            || request.PlaceId is not null || request.Climbs is { Count: > 0 })
+        {
+            fail("type", "A run or a hike has a distance, not a workout, exercises, a place or climbs.");
+        }
+
+        if (request.DistanceM is not int distance || distance is < 10 or > 200_000)
+        {
+            fail("distanceM", "Give the distance, from 0.01 to 200 km.");
+        }
+        if (request.EndedAt is null)
+        {
+            fail("endedAt", "Say how long it took.");
+        }
+        if (request.ElevationGainM is < 0 or > 10_000)
+        {
+            fail("elevationGainM", "Use a climb from 0 to 10,000 m, or leave it out.");
+        }
+
+        if (request.DistanceM is int metres && request.EndedAt is DateTimeOffset endedAt)
+        {
+            var seconds = (endedAt - request.StartedAt).TotalSeconds;
+            // 30 km/h is 8.33 metres a second
+            if (seconds > 0 && metres / seconds > 30_000 / 3600.0)
+            {
+                fail("distanceM", "That's faster than 30 km/h. Check the distance and the time.");
+            }
+        }
     }
 
     // A gym session: between 1 and 30 exercises, each with 1 to 30 sets, and at least one set done

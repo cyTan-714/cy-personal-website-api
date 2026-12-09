@@ -27,6 +27,8 @@ public record DashboardResponse(
 // SessionsByDay has seven numbers, Monday first. LiftedKg adds up the volume of this week's gym
 // sessions, the same way as a session's volumeKg, and LastWeekLiftedKg is all of last week's, to
 // compare with. HardestSend is this week's hardest send, in the grade system you sent the most in.
+// RunM and HikeM add up this week's runs and hikes in metres, and ClimbM how far they went up (the ones
+// without a climb count as 0). They come last, so a site from before them just doesn't read them.
 public record WeekSummary(
     int Week,
     DateOnly From,
@@ -37,7 +39,10 @@ public record WeekSummary(
     decimal LiftedKg,
     decimal LastWeekLiftedKg,
     int Sends,
-    GradeValue? HardestSend);
+    GradeValue? HardestSend,
+    int RunM,
+    int HikeM,
+    int ClimbM);
 
 // The weeks in a row that reached your weekly target. This week joins the count once it reaches the
 // target (IncludesThisWeek); until then it doesn't break the streak either, as there's still time.
@@ -97,8 +102,10 @@ public static class DashboardEndpoints
     private const int RecordCount = 10;
     private const int RecentCount = 5;
 
-    // The rows the numbers are added up from: sessions, their done sets and their sends
-    public sealed record SessionRow(int Id, DateTime StartedAt, DateTime? EndedAt);
+    // The rows the numbers are added up from: sessions, their done sets and their sends. A session row
+    // carries its type, and a run's or hike's distance and climb (null for the others).
+    public sealed record SessionRow(
+        int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM);
 
     public sealed record SetRow(
         int SessionId,
@@ -185,7 +192,7 @@ public static class DashboardEndpoints
         var sessionIds = sessions.Select(s => s.Id);
 
         var sessionRows = await sessions
-            .Select(s => new SessionRow(s.Id, s.StartedAt, s.EndedAt))
+            .Select(s => new SessionRow(s.Id, s.StartedAt, s.EndedAt, s.Type, s.DistanceM, s.ElevationGainM))
             .ToListAsync();
         var sets = await db.SessionSets
             .Where(set => set.Done && sessionIds.Contains(set.SessionExercise.SessionId))
@@ -224,7 +231,8 @@ public static class DashboardEndpoints
         var lastWeekStart = MalaysiaTime.StartOf(monday.AddDays(-7));
 
         var sessionsByDay = new int[7];
-        foreach (var session in sessions.Where(s => s.StartedAt >= start && s.StartedAt < end))
+        var thisWeek = sessions.Where(s => s.StartedAt >= start && s.StartedAt < end).ToList();
+        foreach (var session in thisWeek)
         {
             // DayNumber counts days from the year 1, so the difference is 0 for Monday ... 6 for Sunday
             sessionsByDay[MalaysiaTime.DateOf(session.StartedAt).DayNumber - monday.DayNumber]++;
@@ -242,7 +250,10 @@ public static class DashboardEndpoints
             LiftedKg(sets, start, end),
             LiftedKg(sets, lastWeekStart, start),
             weekSends.Count,
-            HardestOf(weekSends));
+            HardestOf(weekSends),
+            thisWeek.Where(s => s.Type == SessionType.Run).Sum(s => s.DistanceM ?? 0),
+            thisWeek.Where(s => s.Type == SessionType.Hike).Sum(s => s.DistanceM ?? 0),
+            thisWeek.Sum(s => s.ElevationGainM ?? 0));
     }
 
     // The gym volume of the sessions that started from one time up to another

@@ -1255,3 +1255,154 @@ Content-Type: application/json
 # 9. As the owner (sign in as yourself): remove a member's photo. 204, or 404 when they have none.
 # Paste their id from /api/members.
 DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/members/paste-the-id/photo
+
+###
+
+# ---------- Runs and hikes (Part 61, sign in as the test account first, at the top) ----------
+# The dates are in the week of 7 to 13 December 2026. On another week, move them into this week
+# so the dashboard counts them (request 10).
+
+# 1. A hike, as a GPX import will send it: 6.21 km in 2 h 05 min, 412 m up. 201, with
+# "type": "hike", "distanceM": 6210 and "elevationGainM": 412. Note its id for request 9.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a01",
+  "type": "hike",
+  "title": "Morning hike",
+  "startedAt": "2026-12-07T23:12:00Z",
+  "endedAt": "2026-12-08T01:17:00Z",
+  "visibility": "community",
+  "distanceM": 6210,
+  "elevationGainM": 412
+}
+
+###
+
+# 2. A run added by hand, with no climb: 201, with "elevationGainM": null
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a02",
+  "type": "run",
+  "title": "Treadmill run",
+  "startedAt": "2026-12-09T10:30:00Z",
+  "endedAt": "2026-12-09T10:58:00Z",
+  "visibility": "private",
+  "distanceM": 5000
+}
+
+###
+
+# 3. The same hike sent again (same clientId): 200 with the saved one, not a second hike
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a01",
+  "type": "hike",
+  "title": "Morning hike",
+  "startedAt": "2026-12-07T23:12:00Z",
+  "endedAt": "2026-12-08T01:17:00Z",
+  "visibility": "community",
+  "distanceM": 6210,
+  "elevationGainM": 412
+}
+
+###
+
+# 4. Only your hikes. Each list item has "distanceM" and "elevationGainM" (null on gym and bouldering ones).
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=hike
+
+###
+
+# 5. No time: 400, pointing at endedAt ("Say how long it took.")
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a03",
+  "type": "run",
+  "title": "Run",
+  "startedAt": "2026-12-09T10:30:00Z",
+  "visibility": "private",
+  "distanceM": 5000
+}
+
+###
+
+# 6. 50 km in 28 minutes, a typo for 5.0: 400, pointing at distanceM ("faster than 30 km/h")
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a04",
+  "type": "run",
+  "title": "Run",
+  "startedAt": "2026-12-09T10:30:00Z",
+  "endedAt": "2026-12-09T10:58:00Z",
+  "visibility": "private",
+  "distanceM": 50000
+}
+
+###
+
+# 7. A run with a place: 400, pointing at type
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a05",
+  "type": "run",
+  "title": "Run",
+  "startedAt": "2026-12-09T10:30:00Z",
+  "endedAt": "2026-12-09T10:58:00Z",
+  "visibility": "private",
+  "distanceM": 5000,
+  "placeId": 1
+}
+
+###
+
+# 8. A gym session with a distance: 400, pointing at distanceM ("Only a run or a hike has a distance")
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a06",
+  "title": "Push day",
+  "startedAt": "2026-12-09T10:30:00Z",
+  "endedAt": "2026-12-09T11:30:00Z",
+  "visibility": "private",
+  "distanceM": 5000,
+  "exercises": [{ "exerciseId": 1, "sets": [{ "weightKg": 40, "reps": 8, "done": true }] }]
+}
+
+###
+
+# 9. Change the hike: 6.25 km and 420 m up. Put the hike's id from request 1 in place of 0.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0
+Content-Type: application/json
+
+{
+  "title": "Morning hike",
+  "startedAt": "2026-12-07T23:12:00Z",
+  "endedAt": "2026-12-08T01:17:00Z",
+  "visibility": "community",
+  "distanceM": 6250,
+  "elevationGainM": 420
+}
+
+###
+
+# 10. The dashboard: thisWeek has "runM": 5000, "hikeM": 6250 and "climbM": 420, plus whatever
+# else you logged this week. Both count as sessions toward your weekly target and streak.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+# 11. The Community feed: the hike is there (it's Community) with "distanceM" and "elevationGainM".
+# The treadmill run is Only me, so it isn't.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed?limit=5

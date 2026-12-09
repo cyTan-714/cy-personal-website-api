@@ -48,7 +48,8 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // members), it also has what's in it: its exercises with their done sets, or its problems, and the
 // records it set (Records for the gym, ClimbRecord for bouldering). A summary session shown to a
 // visitor stops at the totals, so those are empty and null. Notes and comments are never sent: this
-// record has no field for them, so one can't slip out by accident.
+// record has no field for them, so one can't slip out by accident. A run's or hike's DistanceM and
+// ElevationGainM are totals too, so a summary shows them; they're null for the gym and bouldering.
 public record PublicSession(
     int Id,
     SessionType Type,
@@ -70,7 +71,9 @@ public record PublicSession(
     List<PublicClimb> Climbs,
     ClimbRecordResponse? ClimbRecord,
     int KudosCount,
-    bool GaveKudos);
+    bool GaveKudos,
+    int? DistanceM,
+    int? ElevationGainM);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -303,6 +306,8 @@ public static class PublicTrackerEndpoints
                 ? records.OfType<BoulderingRecord>().Select(r => new ClimbRecordResponse(r.Grade, r.PreviousBest)).FirstOrDefault()
                 : null,
             KudosCount: kudos.Count,
-            GaveKudos: kudos.Gave);
+            GaveKudos: kudos.Gave,
+            totals.DistanceM,
+            totals.ElevationGainM);
     }
 }
