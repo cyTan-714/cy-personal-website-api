@@ -1628,3 +1628,17 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
 # 30. As a visitor: the run isn't there at all (Community is for members). Make it "summary" with
 # request 28 and it's back with its distance, but "routeOutline": null: a summary shows no route.
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker?asVisitor=true
+
+###
+
+# ---------- Outlines in your own lists (Part 69, still signed in as the test account) ----------
+
+# 31. Your runs: the run from request 12 has "routeOutline": [[[3.139, 101.6869], [3.1498, 101.6869]]],
+# the whole route (your own list cuts nothing, even with a zone saved). The treadmill run from
+# request 2 has "routeOutline": null.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=run
+
+###
+
+# 32. Home's recent sessions carry the same outline
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard

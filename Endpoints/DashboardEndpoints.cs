@@ -182,6 +182,7 @@ public static class DashboardEndpoints
                 .ThenByDescending(s => s.Id)
                 .Take(RecentCount)
                 .ToListAsync();
+            var outlines = await RouteOutlines.LoadOwnAsync(db, recentSessions);
 
             return Results.Ok(new DashboardResponse(
                 today,
@@ -191,7 +192,7 @@ public static class DashboardEndpoints
                 Activity(sessions, today),
                 Pyramid(sends, today),
                 records.Take(RecordCount).ToList(),
-                recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList(),
+                recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id), outlines.GetValueOrDefault(s.Id))).ToList(),
                 // Worked out each time rather than stored: your first session hides the card by itself
                 settings.WelcomeDismissedAt is null && sessions.Count == 0,
                 settings.SetUpAt is not null,

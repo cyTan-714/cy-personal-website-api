@@ -74,6 +74,9 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // as its own page: one for each exercise whose best set beat your best from earlier sessions, or one
 // for a bouldering session's first send of a new hardest grade. It's last, and new: the site's older
 // code just doesn't read it. DistanceM and ElevationGainM are a run's or hike's, and null for the others.
+// RouteOutline is a run's or hike's whole route as one piece of [latitude, longitude], thinned to about
+// 60 points for the small picture in your lists (null without a route, and on other people's pages,
+// which send PublicSession.RouteOutline, cut by your privacy zones, instead).
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -92,7 +95,8 @@ public record SessionListItem(
     string? HardestSend,
     int RecordCount,
     int? DistanceM,
-    int? ElevationGainM);
+    int? ElevationGainM,
+    List<List<double[]>>? RouteOutline = null);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
@@ -195,7 +199,8 @@ public static class SessionEndpoints
             // this page: only your history up to it counts, as later sessions can't change an earlier
             // one's records.
             var recordCounts = await RecordCountsAsync(db, userId, sessions.FirstOrDefault()?.StartedAt);
-            return Results.Ok(sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList());
+            var outlines = await RouteOutlines.LoadOwnAsync(db, sessions);
+            return Results.Ok(sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id), outlines.GetValueOrDefault(s.Id))).ToList());
         });
 
         sessionRoutes.MapGet("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
@@ -474,7 +479,7 @@ public static class SessionEndpoints
             .AsSingleQuery();
 
     // A session as a list shows it: its totals, without the sets or problems
-    internal static SessionListItem ToListItem(TrainingSession s, int recordCount) => new(
+    internal static SessionListItem ToListItem(TrainingSession s, int recordCount, List<List<double[]>>? routeOutline = null) => new(
         s.Id,
         s.Type,
         s.Title,
@@ -492,7 +497,8 @@ public static class SessionEndpoints
         HardestSend(s),
         recordCount,
         s.DistanceM,
-        s.ElevationGainM);
+        s.ElevationGainM,
+        routeOutline);
 
     // How many records each of your sessions set, by session id, among your sessions that started up to
     // `upTo` (nothing when there's no session to count). Records aren't stored, so they're worked out the
