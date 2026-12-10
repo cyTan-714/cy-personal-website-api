@@ -98,7 +98,7 @@ public record BoulderingRecord(
     string PreviousBest) : PersonalRecord(SessionId, StartedAt);
 
 // A run's or hike's record: a fastest 1K, 5K or 10K (Value and Previous in seconds, lower is better), the
-// longest run or hike (in metres) or the biggest climb (in metres up, runs and hikes together). Like the
+// longest run or hike (in metres) or the biggest climb (in metres up, hikes only: a run's climb isn't compared with a hike's, and runs set no climb record). Like the
 // gym's, the first of each kind has nothing to beat, so it isn't a record. Sent in lists of their own
 // (DashboardResponse.OnFootRecords, a session's OnFootRecords), so a version of the site from before runs
 // never meets one in the records it already shows.
@@ -566,7 +566,8 @@ public static class DashboardEndpoints
         {
             yield return (session.Type == SessionType.Run ? OnFootRecordKind.LongestRun : OnFootRecordKind.LongestHike, distance);
         }
-        if (session.ElevationGainM is int climb && climb > 0)
+        // Only hikes: a road run's 20 m shouldn't be the bar a 400 m hike beats
+        if (session.Type == SessionType.Hike && session.ElevationGainM is int climb && climb > 0)
         {
             yield return (OnFootRecordKind.BiggestClimb, climb);
         }
