@@ -33,6 +33,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionComment> SessionComments => Set<SessionComment>();
     public DbSet<SessionKudos> SessionKudos => Set<SessionKudos>();
     public DbSet<SessionRoute> SessionRoutes => Set<SessionRoute>();
+    public DbSet<PrivacyZone> PrivacyZones => Set<PrivacyZone>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceReview> PlaceReviews => Set<PlaceReview>();
     public DbSet<WeighIn> WeighIns => Set<WeighIn>();
@@ -177,6 +178,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // deletes its route (a one-to-one relation, like hasOne() with cascadeOnDelete())
             routes.HasKey(r => r.SessionId);
             routes.HasOne<TrainingSession>().WithOne(s => s.Route).HasForeignKey<SessionRoute>(r => r.SessionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PrivacyZone>(zones =>
+        {
+            // A member's zones go with their account (foreignId('user_id')->cascadeOnDelete())
+            zones.HasOne<AppUser>().WithMany().HasForeignKey(z => z.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<SessionKudos>(kudos =>

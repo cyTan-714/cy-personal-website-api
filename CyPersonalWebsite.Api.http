@@ -1518,3 +1518,113 @@ Content-Type: application/json
   "visibility": "private",
   "route": [[3.1390, 101.6869, null, 0], [3.1417, 200, null, 120]]
 }
+
+###
+
+# ---------- Privacy zones (Part 63, still signed in as the test account) ----------
+# The zone below sits on the made-up route from request 12, about 600 m along it.
+
+# 18. Your zones: { "hideRouteEnds": true, "zones": [] }. The ends are hidden until you say otherwise.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones
+
+###
+
+# 19. Add a zone with a 200 m radius: 201, with its id and the spot you picked, never the moved middle.
+# Note the id for request 24.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones
+Content-Type: application/json
+
+{ "name": "Test spot", "lat": 3.1444, "lon": 101.6869, "radiusM": 200 }
+
+###
+
+# 20. A 300 m zone: 400, pointing at radiusM (200, 500 or 1,000 only)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones
+Content-Type: application/json
+
+{ "name": "Test spot", "lat": 3.1444, "lon": 101.6869, "radiusM": 300 }
+
+###
+
+# 21. The run from request 12 as others see it. Put its id in place of 0. "pieces" has two lines:
+# the first starts 200 m in, at about 3.1408, and stops somewhere around 3.143; the second starts
+# around 3.146 and ends 200 m before the finish, at about 3.1480. The gap is 350 to 400 m long and
+# not quite centred on 3.1444, but it's the same every time you ask.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0/route/others
+
+###
+
+# 22. Show the ends: "hideRouteEnds": false. Request 21 now starts at 3.139 and ends at 3.1498.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones/settings
+Content-Type: application/json
+
+{ "hideRouteEnds": false }
+
+###
+
+# 23. Hide them again: "hideRouteEnds": true
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones/settings
+Content-Type: application/json
+
+{ "hideRouteEnds": true }
+
+###
+
+# 24. Delete the zone: 204. Put its id from request 19 in place of 0. Request 21 is one piece again,
+# from about 3.1408 to 3.1480. Sending it twice: 404.
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/privacy-zones/0
+
+###
+
+# ---------- Run and hike records (Part 64, still signed in as the test account) ----------
+# These expect requests 1, 2 and 12 to have been sent. The first of each kind of record has nothing
+# to beat, so it isn't a record: the run in request 12 was your first run, so it set none.
+
+# 25. The treadmill run from request 2. Put its id in place of 0. "onFootRecords":
+# [{ "kind": "longestRun", "value": 5000, "previous": 1201 }]. Its 5 km in 28 min is your first 5K.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0
+
+###
+
+# 26. A faster run added by hand: 5.1 km in 26 min. 201, with two records: "fastest5k" (1560 s, previous
+# 1680) and "longestRun" (5100, previous 5000). A run added by hand counts as a 5K when it's 5 km up to
+# 5% over, timed by the whole run.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "6a1f3c2e-0b7d-4e59-9a61-3c2d5e7f8a20",
+  "type": "run",
+  "title": "Evening run",
+  "startedAt": "2026-12-10T10:30:00Z",
+  "endedAt": "2026-12-10T10:56:00Z",
+  "visibility": "private",
+  "distanceM": 5100
+}
+
+###
+
+# 27. The dashboard: "onFootRecords" has the three records, newest first. "records" is unchanged (gym
+# and bouldering only), so today's site doesn't meet a kind it doesn't know.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+# 28. Share the run from request 12 with members. Put its id in place of 0.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/0/visibility
+Content-Type: application/json
+
+{ "visibility": "community" }
+
+###
+
+# 29. The Community feed: the run has "routeOutline": [[[3.1408, 101.6869], [3.148, 101.6869]]], one
+# piece cut 200 m short at each end, and "onFootRecords": []. Add a zone again (request 19) and
+# the outline has a gap too.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/feed
+
+###
+
+# 30. As a visitor: the run isn't there at all (Community is for members). Make it "summary" with
+# request 28 and it's back with its distance, but "routeOutline": null: a summary shows no route.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/public/tracker?asVisitor=true

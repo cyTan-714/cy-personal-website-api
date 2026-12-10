@@ -31,6 +31,11 @@ public class SessionRoute
     public int[] SplitSeconds { get; set; } = [];
     public int[] SplitClimbM { get; set; } = [];
 
+    // The quickest the route covered 1 km, 5 km and 10 km anywhere along it, in seconds (see
+    // SessionRoutes.EffortDistancesM), worked out from every point. 0 where the route is shorter than
+    // that distance; empty when it has no times. A run's fastest-1K, 5K and 10K records come from these.
+    public int[] BestEffortSeconds { get; set; } = [];
+
     // How many points the site sent, before thinning
     public int SentPoints { get; set; }
 }

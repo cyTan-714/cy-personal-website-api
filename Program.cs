@@ -253,6 +253,7 @@ app.MapExerciseEndpoints();
 app.MapWorkoutEndpoints();
 app.MapSessionEndpoints();
 app.MapSettingsEndpoints();
+app.MapPrivacyZoneEndpoints();
 app.MapWeightEndpoints();
 app.MapDashboardEndpoints();
 // Bouldering places, their reviews and the grade systems. Anyone can read these;

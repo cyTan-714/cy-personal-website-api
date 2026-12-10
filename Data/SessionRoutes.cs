@@ -10,15 +10,16 @@ public static class SessionRoutes
     // 100,000 points is almost 28 hours at one a second, more than any run or hike the API accepts
     public const int MaxPoints = 100_000;
 
+    // The distances a run's fastest stretch is timed over, for its records: 1 km, 5 km and 10 km.
+    // BestEffortSeconds keeps one number for each, in this order.
+    public static readonly int[] EffortDistancesM = [1000, 5000, 10_000];
+
     // Height changes smaller than this are GPS wobble, not climbing. Checked on a Zepp hike: 2 m gives
     // 349 m up where Zepp says 347 m, and the distance 3.36 km where Zepp says 3.35 km.
     private const double ClimbStepM = 2;
 
     // Thinning keeps the line within this many metres of the full route
     private const double ThinToleranceM = 2;
-
-    // The mean radius of the Earth, in metres
-    private const double EarthRadiusM = 6_371_008.8;
 
     // What a route adds up to, and the row to save
     public sealed record Built(SessionRoute Row, int DistanceM, int? ElevationGainM, int? LastSecond);
@@ -72,14 +73,15 @@ public static class SessionRoutes
         return null;
     }
 
-    // Adds up a route that passed Problem, and thins it for saving. The distance and the climb come from
-    // every point; only the saved line is thinned.
+    // Adds up a route that passed Problem, and thins it for saving. The distance, the climb, the splits
+    // and the fastest stretches come from every point; only the saved line is thinned.
     public static Built Build(List<double?[]> points)
     {
         var hasHeights = points[0][2] is not null;
         var hasTimes = points[0][3] is not null;
 
-        var distance = 0.0;
+        // How far along the route each point is, in metres
+        var along = new double[points.Count];
         // The climb: a step only counts once the height has moved ClimbStepM from the last counted
         // height, up or down, so wobble around one height adds nothing
         var climb = 0.0;
@@ -90,19 +92,17 @@ public static class SessionRoutes
 
         for (var i = 1; i < points.Count; i++)
         {
-            var step = DistanceM(points[i - 1], points[i]);
-            var before = distance;
-            distance += step;
+            var step = Geo.DistanceM(points[i - 1][0]!.Value, points[i - 1][1]!.Value, points[i][0]!.Value, points[i][1]!.Value);
+            var before = along[i - 1];
+            along[i] = before + step;
 
             // Every whole kilometre passed on this step closes a split. Its time is worked out between the
             // two points, in proportion to how far along the step the kilometre mark falls.
-            for (var mark = (Math.Floor(before / 1000) + 1) * 1000; mark <= distance; mark += 1000)
+            for (var mark = (Math.Floor(before / 1000) + 1) * 1000; mark <= along[i]; mark += 1000)
             {
                 if (hasTimes)
                 {
-                    var t0 = points[i - 1][3]!.Value;
-                    var t1 = points[i][3]!.Value;
-                    var at = step > 0 ? t0 + (t1 - t0) * (mark - before) / step : t1;
+                    var at = TimeAt(points, along, i - 1, mark);
                     splitSeconds.Add((int)Math.Round(at - lastSplitSecond));
                     lastSplitSecond = at;
                 }
@@ -126,6 +126,7 @@ public static class SessionRoutes
             }
         }
 
+        var distance = along[^1];
         // The part after the last whole kilometre is a split of its own, unless it's under a metre
         var leftOver = distance - Math.Floor(distance / 1000) * 1000;
         if (leftOver >= 1)
@@ -141,7 +142,12 @@ public static class SessionRoutes
             splitClimb.RemoveAt(splitClimb.Count - 1);
         }
 
-        var kept = Thin(points);
+        // The line to keep: the points within ThinToleranceM of the full route
+        var flat = new Geo.Flat(points[0][0]!.Value, points[0][1]!.Value);
+        var metres = points.Select(p => flat.ToMetres(p[0]!.Value, p[1]!.Value)).ToList();
+        var keep = Geo.KeepForShape(metres.Select(m => m.X).ToList(), metres.Select(m => m.Y).ToList(), ThinToleranceM);
+        var kept = points.Where((_, i) => keep[i]).ToList();
+
         var row = new SessionRoute
         {
             LatE6 = kept.Select(p => (int)Math.Round(p[0]!.Value * 1_000_000)).ToArray(),
@@ -150,6 +156,9 @@ public static class SessionRoutes
             Seconds = hasTimes ? kept.Select(p => (int)Math.Round(p[3]!.Value)).ToArray() : null,
             SplitSeconds = splitSeconds.ToArray(),
             SplitClimbM = splitClimb.Select(m => (int)Math.Round(m)).ToArray(),
+            BestEffortSeconds = hasTimes
+                ? EffortDistancesM.Select(target => FastestSeconds(points, along, target)).ToArray()
+                : [],
             SentPoints = points.Count,
         };
 
@@ -160,78 +169,37 @@ public static class SessionRoutes
             hasTimes ? (int)Math.Round(points[^1][3]!.Value) : null);
     }
 
-    // The distance between two points along the Earth's surface (the haversine formula), in metres
-    private static double DistanceM(double?[] a, double?[] b)
+    // The time at a distance along the route that falls between point i and the next, worked out in
+    // proportion between their two times
+    private static double TimeAt(List<double?[]> points, double[] along, int i, double distance)
     {
-        var lat1 = Radians(a[0]!.Value);
-        var lat2 = Radians(b[0]!.Value);
-        var dLat = lat2 - lat1;
-        var dLon = Radians(b[1]!.Value - a[1]!.Value);
-        var h = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-            + Math.Cos(lat1) * Math.Cos(lat2) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-        return 2 * EarthRadiusM * Math.Asin(Math.Min(1, Math.Sqrt(h)));
+        var t0 = points[i][3]!.Value;
+        var t1 = points[i + 1][3]!.Value;
+        var step = along[i + 1] - along[i];
+        return step > 0 ? t0 + (t1 - t0) * (distance - along[i]) / step : t1;
     }
 
-    private static double Radians(double degrees) => degrees * Math.PI / 180;
-
-    // The points worth keeping to draw the line (the Douglas-Peucker method): start with the first and
-    // last, then keep adding the point furthest from the line between two kept ones, until every left-out
-    // point is within ThinToleranceM of the line. Straight stretches shrink to their ends; bends keep
-    // their shape. A loop is a stack instead of recursion, so a long route can't overflow it.
-    private static List<double?[]> Thin(List<double?[]> points)
+    // The quickest the route covered a distance anywhere along it, in whole seconds, or 0 when it's
+    // shorter than that. Two fingers walk along the points: for each point as the end of the stretch,
+    // the start is where the route was that distance earlier, which only ever moves forward, so it's
+    // one pass however long the route.
+    private static int FastestSeconds(List<double?[]> points, double[] along, int distanceM)
     {
-        // Metres east and north of the first point. Over a route's few kilometres the Earth is flat
-        // enough for this.
-        var lat0 = points[0][0]!.Value;
-        var lon0 = points[0][1]!.Value;
-        var metresPerDegreeLon = Math.Cos(Radians(lat0)) * EarthRadiusM * Math.PI / 180;
-        var metresPerDegreeLat = EarthRadiusM * Math.PI / 180;
-        var x = points.Select(p => (p[1]!.Value - lon0) * metresPerDegreeLon).ToArray();
-        var y = points.Select(p => (p[0]!.Value - lat0) * metresPerDegreeLat).ToArray();
-
-        var keep = new bool[points.Count];
-        keep[0] = true;
-        keep[^1] = true;
-        var stack = new Stack<(int From, int To)>();
-        stack.Push((0, points.Count - 1));
-        while (stack.Count > 0)
+        var fastest = double.MaxValue;
+        var start = 0;
+        for (var end = 0; end < points.Count; end++)
         {
-            var (from, to) = stack.Pop();
-            var furthest = -1;
-            var furthestM = ThinToleranceM;
-            for (var i = from + 1; i < to; i++)
+            if (along[end] < distanceM)
             {
-                var off = OffLineM(x[i], y[i], x[from], y[from], x[to], y[to]);
-                if (off > furthestM)
-                {
-                    furthest = i;
-                    furthestM = off;
-                }
+                continue;
             }
-            if (furthest >= 0)
+            var from = along[end] - distanceM;
+            while (along[start + 1] <= from)
             {
-                keep[furthest] = true;
-                stack.Push((from, furthest));
-                stack.Push((furthest, to));
+                start++;
             }
+            fastest = Math.Min(fastest, points[end][3]!.Value - TimeAt(points, along, start, from));
         }
-
-        return points.Where((_, i) => keep[i]).ToList();
-    }
-
-    // How far a point is from the stretch between two others, in metres
-    private static double OffLineM(double px, double py, double ax, double ay, double bx, double by)
-    {
-        var dx = bx - ax;
-        var dy = by - ay;
-        var lengthSquared = dx * dx + dy * dy;
-        if (lengthSquared == 0)
-        {
-            return Math.Sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
-        }
-        var t = Math.Clamp(((px - ax) * dx + (py - ay) * dy) / lengthSquared, 0, 1);
-        var cx = ax + t * dx;
-        var cy = ay + t * dy;
-        return Math.Sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+        return fastest == double.MaxValue ? 0 : (int)Math.Round(fastest);
     }
 }

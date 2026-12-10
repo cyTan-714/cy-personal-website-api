@@ -100,7 +100,8 @@ public record SessionListItem(
 // grade system ("First 7 dots"). Comments are oldest first. Kudos lists who gave this session kudos,
 // oldest first, by display name and handle (see KudosEndpoints.cs). DistanceM and ElevationGainM are a
 // run's or hike's, and null for the others. HasRoute says a run or hike has a route to show on a map
-// (GET /api/sessions/{id}/route).
+// (GET /api/sessions/{id}/route). OnFootRecords are the run and hike records it set, compared with the
+// sessions before it (see DashboardEndpoints.OnFootRecords), and empty for the others.
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -126,7 +127,12 @@ public record SessionResponse(
     List<KudosGiver> Kudos,
     int? DistanceM,
     int? ElevationGainM,
-    bool HasRoute);
+    bool HasRoute,
+    List<OnFootRecordResponse> OnFootRecords);
+
+// One run or hike record, on the session that set it: what kind, the new best and the one it beat (in
+// seconds for a fastest 1K, 5K or 10K, metres for the others)
+public record OnFootRecordResponse(OnFootRecordKind Kind, int Value, int Previous);
 
 // A run's or hike's route, for its map. Points are the thinned line, each [latitude, longitude, height
 // in metres, seconds since the start], with height and seconds null when the file had none. Splits are
@@ -136,6 +142,10 @@ public record RouteResponse(List<double?[]> Points, List<SplitResponse> Splits, 
 // One kilometre of a route: 1000 m, or less for the part after the last whole kilometre. Seconds is how
 // long it took (null when the route has no times) and ClimbM how far it went up.
 public record SplitResponse(int DistanceM, int? Seconds, int ClimbM);
+
+// A route as other people see it: what's left after your privacy zones and hidden ends are cut out, in
+// pieces of [latitude, longitude] (see Data/RoutePrivacy.cs). No pieces means nothing is shown.
+public record RouteForOthersResponse(List<List<double[]>> Pieces);
 
 public record SessionExerciseResponse(int ExerciseId, string Name, Equipment Equipment, string? Note, List<SessionSetResponse> Sets);
 
@@ -195,7 +205,7 @@ public static class SessionEndpoints
         });
 
         // One of your runs or hikes' route, for its map, with its km splits. 404 when it isn't yours or
-        // has no route. Only for you: other people will get routes cut by your privacy zones, in a later part.
+        // has no route. Only for you: other people get it cut by your privacy zones (the endpoint below).
         sessionRoutes.MapGet("/{id:int}/route", async (int id, ClaimsPrincipal user, AppDbContext db) =>
         {
             var userId = user.GetUserId();
@@ -209,6 +219,24 @@ public static class SessionEndpoints
             return found?.Route is null
                 ? Results.NotFound()
                 : Results.Ok(ToRouteResponse(found.Route, found.DistanceM ?? 0));
+        });
+
+        // The same route as everyone else sees it, so you can check your zones before sharing. Worked
+        // out now, from your zones as they are today, like every route sent to someone else.
+        sessionRoutes.MapGet("/{id:int}/route/others", async (int id, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            var route = await db.TrainingSessions
+                .AsNoTracking()
+                .Where(s => s.Id == id && s.UserId == userId)
+                .Select(s => s.Route)
+                .FirstOrDefaultAsync();
+            if (route is null)
+            {
+                return Results.NotFound();
+            }
+            var rules = await RoutePrivacy.LoadAsync(db, userId);
+            return Results.Ok(new RouteForOthersResponse(RoutePrivacy.ForOthers(route, rules)));
         });
 
         // Save a session, live or added afterwards. The answer includes any records it set,
@@ -480,6 +508,7 @@ public static class SessionEndpoints
         var history = await DashboardEndpoints.LoadRowsAsync(
             db, db.TrainingSessions.Where(s => s.UserId == userId && s.StartedAt <= last));
         return DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends)
+            .Concat(DashboardEndpoints.OnFootRecords(history.Sessions))
             .GroupBy(record => record.SessionId)
             .ToDictionary(group => group.Key, group => group.Count());
     }
@@ -567,6 +596,7 @@ public static class SessionEndpoints
             .ToListAsync();
         var kudos = await KudosEndpoints.GiversAsync(db, [session.Id]);
         var hasRoute = await db.SessionRoutes.AnyAsync(r => r.SessionId == session.Id);
+        var onFootRecords = await OnFootRecordsAsync(db, userId, session);
 
         return new SessionResponse(
             session.Id,
@@ -593,8 +623,29 @@ public static class SessionEndpoints
             kudos.GetValueOrDefault(session.Id) ?? [],
             session.DistanceM,
             session.ElevationGainM,
-            hasRoute);
+            hasRoute,
+            onFootRecords);
     }
+
+    // The run and hike records a session set, against your runs and hikes up to it. Nothing to look up
+    // for a gym or bouldering session.
+    private static async Task<List<OnFootRecordResponse>> OnFootRecordsAsync(AppDbContext db, string userId, TrainingSession session)
+    {
+        if (!TrackerRules.HasDistance(session.Type))
+        {
+            return [];
+        }
+        var rows = await DashboardEndpoints.LoadSessionRowsAsync(db.TrainingSessions.Where(s =>
+            s.UserId == userId
+            && (s.Type == SessionType.Run || s.Type == SessionType.Hike)
+            && s.StartedAt <= session.StartedAt));
+        return DashboardEndpoints.OnFootRecords(rows)
+            .Where(r => r.SessionId == session.Id)
+            .Select(ToOnFootResponse)
+            .ToList();
+    }
+
+    internal static OnFootRecordResponse ToOnFootResponse(OnFootRecord record) => new(record.Kind, record.Value, record.Previous);
 
     // A route as its map needs it: the saved whole numbers back to degrees, metres and seconds, and the
     // splits with their distances. Every split is 1000 m except the last, which is whatever is left of

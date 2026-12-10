@@ -21,7 +21,8 @@ public record DashboardResponse(
     List<PersonalRecord> Records,
     List<SessionListItem> RecentSessions,
     bool ShowWelcome,
-    bool SetUp);
+    bool SetUp,
+    List<OnFootRecord> OnFootRecords);
 
 // This week so far. Week is its number in the year, the way calendars number weeks (ISO weeks).
 // SessionsByDay has seven numbers, Monday first. LiftedKg adds up the volume of this week's gym
@@ -76,6 +77,7 @@ public record GradeCount(string Grade, int Sends);
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(GymRecord), "gym")]
 [JsonDerivedType(typeof(BoulderingRecord), "bouldering")]
+[JsonDerivedType(typeof(OnFootRecord), "onFoot")]
 public abstract record PersonalRecord(int SessionId, DateTime StartedAt);
 
 public record GymRecord(
@@ -95,17 +97,46 @@ public record BoulderingRecord(
     string Grade,
     string PreviousBest) : PersonalRecord(SessionId, StartedAt);
 
+// A run's or hike's record: a fastest 1K, 5K or 10K (Value and Previous in seconds, lower is better), the
+// longest run or hike (in metres) or the biggest climb (in metres up, runs and hikes together). Like the
+// gym's, the first of each kind has nothing to beat, so it isn't a record. Sent in lists of their own
+// (DashboardResponse.OnFootRecords, a session's OnFootRecords), so a version of the site from before runs
+// never meets one in the records it already shows.
+public record OnFootRecord(
+    int SessionId,
+    DateTime StartedAt,
+    OnFootRecordKind Kind,
+    int Value,
+    int Previous) : PersonalRecord(SessionId, StartedAt);
+
+// In the order a session's records are listed. JSON sends them as "fastest1k", "longestRun" and so on.
+public enum OnFootRecordKind
+{
+    Fastest1k,
+    Fastest5k,
+    Fastest10k,
+    LongestRun,
+    LongestHike,
+    BiggestClimb,
+}
+
 public static class DashboardEndpoints
 {
     // The grade pyramid covers the last 90 days
     private const int PyramidDays = 90;
     private const int RecordCount = 10;
+
+    // A run added by hand has no route to time its fastest stretch, so it counts as a 5K (say) when its
+    // distance is 5 km up to 5% over, timed by the whole run: a parkrun logged as 5.1 km still counts
+    private const double WholeRunSlack = 1.05;
     private const int RecentCount = 5;
 
     // The rows the numbers are added up from: sessions, their done sets and their sends. A session row
-    // carries its type, and a run's or hike's distance and climb (null for the others).
+    // carries its type, and a run's or hike's distance and climb (null for the others). Efforts are its
+    // route's fastest 1 km, 5 km and 10 km in seconds (SessionRoute.BestEffortSeconds): null without a
+    // route, empty when the route has no times.
     public sealed record SessionRow(
-        int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM);
+        int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM, int[]? Efforts = null);
 
     public sealed record SetRow(
         int SessionId,
@@ -140,7 +171,10 @@ public static class DashboardEndpoints
             // Every record you've set, newest first: the latest ten for the records tile, and how many each
             // recent session set, for its PR badge
             var records = Records(sessions, sets, sends).ToList();
-            var recordCounts = records.GroupBy(record => record.SessionId).ToDictionary(group => group.Key, group => group.Count());
+            var onFootRecords = OnFootRecords(sessions).ToList();
+            var recordCounts = records.Concat(onFootRecords)
+                .GroupBy(record => record.SessionId)
+                .ToDictionary(group => group.Key, group => group.Count());
 
             var recentSessions = await SessionEndpoints.LoadFull(db)
                 .Where(s => s.UserId == userId)
@@ -160,7 +194,8 @@ public static class DashboardEndpoints
                 recentSessions.Select(s => SessionEndpoints.ToListItem(s, recordCounts.GetValueOrDefault(s.Id))).ToList(),
                 // Worked out each time rather than stored: your first session hides the card by itself
                 settings.WelcomeDismissedAt is null && sessions.Count == 0,
-                settings.SetUpAt is not null));
+                settings.SetUpAt is not null,
+                onFootRecords.Take(RecordCount).ToList()));
         }).RequireAuthorization();
 
         // Closes the welcome card for good, on every device. Sending it again changes nothing, so
@@ -191,9 +226,7 @@ public static class DashboardEndpoints
     {
         var sessionIds = sessions.Select(s => s.Id);
 
-        var sessionRows = await sessions
-            .Select(s => new SessionRow(s.Id, s.StartedAt, s.EndedAt, s.Type, s.DistanceM, s.ElevationGainM))
-            .ToListAsync();
+        var sessionRows = await LoadSessionRowsAsync(sessions);
         var sets = await db.SessionSets
             .Where(set => set.Done && sessionIds.Contains(set.SessionExercise.SessionId))
             .Select(set => new SetRow(
@@ -220,6 +253,20 @@ public static class DashboardEndpoints
 
         return new HistoryRows(sessionRows, sets, sends);
     }
+
+    // Only the session rows, for the run and hike records, which need nothing else. The route's efforts
+    // come along in the same query (a LEFT JOIN, as s.Route can be missing).
+    internal static Task<List<SessionRow>> LoadSessionRowsAsync(IQueryable<TrainingSession> sessions) =>
+        sessions
+            .Select(s => new SessionRow(
+                s.Id,
+                s.StartedAt,
+                s.EndedAt,
+                s.Type,
+                s.DistanceM,
+                s.ElevationGainM,
+                s.Route != null ? s.Route.BestEffortSeconds : null))
+            .ToListAsync();
 
     private static WeekSummary ThisWeek(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends, DateOnly today, int target)
     {
@@ -465,4 +512,90 @@ public static class DashboardEndpoints
         // Newest first. Records from the same session stay in the order you logged the exercises.
         return records.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.SessionId);
     }
+
+    // Every run and hike record in the sessions given, newest first, the same way as Records above:
+    // through the sessions from the first, keeping the best of each kind so far. Sessions of other kinds
+    // are skipped.
+    internal static IEnumerable<OnFootRecord> OnFootRecords(List<SessionRow> sessions)
+    {
+        var records = new List<OnFootRecord>();
+        var bests = new Dictionary<OnFootRecordKind, int>();
+
+        foreach (var moment in sessions.Where(s => TrackerRules.HasDistance(s.Type)).GroupBy(s => s.StartedAt).OrderBy(group => group.Key))
+        {
+            var newBests = new List<(OnFootRecordKind Kind, int Value)>();
+            foreach (var session in moment.OrderBy(s => s.Id))
+            {
+                foreach (var (kind, value) in Marks(session))
+                {
+                    if (bests.TryGetValue(kind, out var earlier) && Beats(kind, value, earlier))
+                    {
+                        records.Add(new OnFootRecord(session.Id, session.StartedAt, kind, value, earlier));
+                    }
+                    newBests.Add((kind, value));
+                }
+            }
+            foreach (var (kind, value) in newBests)
+            {
+                if (!bests.TryGetValue(kind, out var current) || Beats(kind, value, current))
+                {
+                    bests[kind] = value;
+                }
+            }
+        }
+
+        return records.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.SessionId).ThenBy(r => r.Kind);
+    }
+
+    // What a run or hike put up for each kind of record, in the order they're listed
+    private static IEnumerable<(OnFootRecordKind Kind, int Value)> Marks(SessionRow session)
+    {
+        if (session.Type == SessionType.Run)
+        {
+            OnFootRecordKind[] kinds = [OnFootRecordKind.Fastest1k, OnFootRecordKind.Fastest5k, OnFootRecordKind.Fastest10k];
+            for (var i = 0; i < kinds.Length; i++)
+            {
+                if (FastestSeconds(session, i) is int seconds)
+                {
+                    yield return (kinds[i], seconds);
+                }
+            }
+        }
+        if (session.DistanceM is int distance && distance > 0)
+        {
+            yield return (session.Type == SessionType.Run ? OnFootRecordKind.LongestRun : OnFootRecordKind.LongestHike, distance);
+        }
+        if (session.ElevationGainM is int climb && climb > 0)
+        {
+            yield return (OnFootRecordKind.BiggestClimb, climb);
+        }
+    }
+
+    // A run's quickest time over SessionRoutes.EffortDistancesM[i]: from its route when the route has
+    // times, otherwise the whole run's time when the run is about that long (see WholeRunSlack). Null
+    // when it didn't cover the distance.
+    private static int? FastestSeconds(SessionRow session, int i)
+    {
+        if (session.Efforts is { Length: > 0 } efforts)
+        {
+            return i < efforts.Length && efforts[i] > 0 ? efforts[i] : null;
+        }
+        var target = SessionRoutes.EffortDistancesM[i];
+        if (session.DistanceM is int distance
+            && distance >= target
+            && distance <= target * WholeRunSlack
+            && session.EndedAt is DateTime ended)
+        {
+            var seconds = (int)Math.Round((ended - session.StartedAt).TotalSeconds);
+            return seconds > 0 ? seconds : null;
+        }
+        return null;
+    }
+
+    // Lower is better for a time, higher for a distance or a climb. A tie isn't a record.
+    private static bool Beats(OnFootRecordKind kind, int value, int earlier) => kind switch
+    {
+        OnFootRecordKind.Fastest1k or OnFootRecordKind.Fastest5k or OnFootRecordKind.Fastest10k => value < earlier,
+        _ => value > earlier,
+    };
 }

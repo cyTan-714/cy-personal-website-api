@@ -50,6 +50,10 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // visitor stops at the totals, so those are empty and null. Notes and comments are never sent: this
 // record has no field for them, so one can't slip out by accident. A run's or hike's DistanceM and
 // ElevationGainM are totals too, so a summary shows them; they're null for the gym and bouldering.
+// Shown in full, a run or hike also has its OnFootRecords, and its RouteOutline: the route with its
+// author's privacy zones and hidden ends cut out, in pieces of [latitude, longitude], thinned to about
+// 120 points (see RouteOutlines.cs). Null when there's no route, nothing is left to show, or the page
+// doesn't load outlines (a place's page, which has no runs).
 public record PublicSession(
     int Id,
     SessionType Type,
@@ -73,7 +77,9 @@ public record PublicSession(
     int KudosCount,
     bool GaveKudos,
     int? DistanceM,
-    int? ElevationGainM);
+    int? ElevationGainM,
+    List<OnFootRecordResponse> OnFootRecords,
+    List<List<double[]>>? RouteOutline);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -189,7 +195,9 @@ public static class PublicTrackerEndpoints
     // The dashboard's rules, but the sessions the viewer can't see don't count, so a "PR" never hints at
     // what's in one.
     private static ILookup<int, PersonalRecord> RecordsBySession(DashboardEndpoints.HistoryRows history) =>
-        DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends).ToLookup(record => record.SessionId);
+        DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends)
+            .Concat(DashboardEndpoints.OnFootRecords(history.Sessions))
+            .ToLookup(record => record.SessionId);
 
     // The hardest grade ever sent in the sessions this viewer can see, in the grade system with the most
     // sends (the dashboard's choice), with its estimates and the first time it was sent
@@ -245,16 +253,20 @@ public static class PublicTrackerEndpoints
 
         var page = sessions.Take(take).ToList();
         var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), giverId);
+        var outlines = await RouteOutlines.LoadAsync(db, page, viewer);
         return new PublicFeed(
-            page.Select(s => ToPublicSession(s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None))).ToList(),
+            page.Select(s => ToPublicSession(
+                s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None), outlines.GetValueOrDefault(s.Id))).ToList(),
             HasMore: sessions.Count > take);
     }
 
     // One session as other people see it, for the tracker's feed and a place's page. Shown in full (see
     // SessionAccess.InFull), it has its exercises and done sets or its problems, and its records;
-    // otherwise it stops at its totals. Nothing here reads a note or a comment.
+    // otherwise it stops at its totals. Nothing here reads a note or a comment. The outline comes from
+    // RouteOutlines.LoadAsync, which only gives one for a session shown in full; it's checked again here.
     internal static PublicSession ToPublicSession(
-        TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records, KudosSummary kudos)
+        TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records, KudosSummary kudos,
+        List<List<double[]>>? outline = null)
     {
         // The totals, the same as in your own sessions list
         var totals = SessionEndpoints.ToListItem(session, records.Count());
@@ -308,6 +320,10 @@ public static class PublicTrackerEndpoints
             KudosCount: kudos.Count,
             GaveKudos: kudos.Gave,
             totals.DistanceM,
-            totals.ElevationGainM);
+            totals.ElevationGainM,
+            OnFootRecords: inFull
+                ? records.OfType<OnFootRecord>().OrderBy(r => r.Kind).Select(SessionEndpoints.ToOnFootResponse).ToList()
+                : [],
+            RouteOutline: inFull ? outline : null);
     }
 }
