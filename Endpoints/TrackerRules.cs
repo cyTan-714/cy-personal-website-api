@@ -8,6 +8,9 @@ public static class TrackerRules
 {
     public const string StepMessage = "Use a step from 0.25 to 50 kg, with up to 2 decimal places.";
 
+    // Runs and hikes are the sessions with a distance (and no sets or problems)
+    public static bool HasDistance(SessionType type) => type is SessionType.Run or SessionType.Hike;
+
     // A set's volume: weight × reps. A dumbbell weight is for one dumbbell, so it counts twice,
     // one in each hand.
     public static decimal Volume(decimal weightKg, int reps, Equipment equipment) =>

@@ -58,11 +58,14 @@ public static class FeedEndpoints
             // How many kudos each has and whether you gave one; for your own, who gave them
             var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), userId);
             var givers = await KudosEndpoints.GiversAsync(db, page.Where(s => s.UserId == userId).Select(s => s.Id));
+            // Runs' and hikes' outlines, each cut by its author's privacy zones
+            var outlines = await RouteOutlines.LoadAsync(db, page, viewer);
 
             return Results.Ok(new FeedResponse(
                 page.Select(s => new FeedItem(
                         PublicTrackerEndpoints.ToPublicSession(
-                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None)),
+                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None),
+                            outlines.GetValueOrDefault(s.Id)),
                         authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown),
                         IsYours: s.UserId == userId,
                         KudosFrom: givers.GetValueOrDefault(s.Id) ?? []))

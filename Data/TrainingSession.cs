@@ -3,13 +3,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Data;
 
-// The kind of session. Runs and hikes join later.
+// The kind of session. Saved as a word ("Run"), so new kinds can join at the end.
 public enum SessionType
 {
     // Exercises and sets, usually started from a workout
     Gym,
     // Boulder problems at a place, each with its grade, attempts and whether you sent it
     Bouldering,
+    // A run: a distance and a time, and how much it climbed if you know
+    Run,
+    // A hike: the same as a run, with a slower pace and usually more climbing
+    Hike,
 }
 
 // Who can see a session, from the most private to the most open. Members are people signed in to
@@ -75,6 +79,13 @@ public class TrainingSession
     // but you can pick another. Null for gym sessions.
     public GradeSystem? GradeSystem { get; set; }
 
+    // Runs and hikes only: how far, in whole metres (6.21 km is 6210). Null for the gym and bouldering.
+    public int? DistanceM { get; set; }
+
+    // Runs and hikes only: how many metres it went up in all, when known. Null when you didn't say,
+    // which isn't the same as 0 (a flat run).
+    public int? ElevationGainM { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -85,6 +96,10 @@ public class TrainingSession
     public List<SessionClimb> Climbs { get; set; } = [];
 
     public List<SessionComment> Comments { get; set; } = [];
+
+    // Runs and hikes from a GPX file: the route (see SessionRoute.cs). Null for everything else, and for a
+    // run or hike added by hand. Lists never load it; only GET /api/sessions/{id}/route does.
+    public SessionRoute? Route { get; set; }
 }
 
 // One exercise done in a session

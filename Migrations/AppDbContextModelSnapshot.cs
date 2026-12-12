@@ -1121,6 +1121,59 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("place_reviews", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.PrivacyZone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("HiddenLatE6")
+                        .HasColumnType("integer")
+                        .HasColumnName("hidden_lat_e6");
+
+                    b.Property<int>("HiddenLonE6")
+                        .HasColumnType("integer")
+                        .HasColumnName("hidden_lon_e6");
+
+                    b.Property<int>("LatE6")
+                        .HasColumnType("integer")
+                        .HasColumnName("lat_e6");
+
+                    b.Property<int>("LonE6")
+                        .HasColumnType("integer")
+                        .HasColumnName("lon_e6");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("RadiusM")
+                        .HasColumnType("integer")
+                        .HasColumnName("radius_m");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_privacy_zones");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_privacy_zones_user_id");
+
+                    b.ToTable("privacy_zones", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionClimb", b =>
                 {
                     b.Property<int>("Id")
@@ -1272,6 +1325,55 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("session_kudos", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionRoute", b =>
+                {
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.PrimitiveCollection<int[]>("BestEffortSeconds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("best_effort_seconds");
+
+                    b.PrimitiveCollection<int[]>("EleDm")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("ele_dm");
+
+                    b.PrimitiveCollection<int[]>("LatE6")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("lat_e6");
+
+                    b.PrimitiveCollection<int[]>("LonE6")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("lon_e6");
+
+                    b.PrimitiveCollection<int[]>("Seconds")
+                        .HasColumnType("integer[]")
+                        .HasColumnName("seconds");
+
+                    b.Property<int>("SentPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("sent_points");
+
+                    b.PrimitiveCollection<int[]>("SplitClimbM")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("split_climb_m");
+
+                    b.PrimitiveCollection<int[]>("SplitSeconds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("split_seconds");
+
+                    b.HasKey("SessionId")
+                        .HasName("pk_session_routes");
+
+                    b.ToTable("session_routes", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>
                 {
                     b.Property<int>("Id")
@@ -1350,6 +1452,10 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("set_up_at");
 
+                    b.Property<bool>("ShowRouteEnds")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_route_ends");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -1386,6 +1492,14 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<int?>("DistanceM")
+                        .HasColumnType("integer")
+                        .HasColumnName("distance_m");
+
+                    b.Property<int?>("ElevationGainM")
+                        .HasColumnType("integer")
+                        .HasColumnName("elevation_gain_m");
 
                     b.Property<DateTime?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1890,6 +2004,16 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.PrivacyZone", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_privacy_zones_asp_net_users_user_id");
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionClimb", b =>
                 {
                     b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", "Session")
@@ -1955,6 +2079,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_session_kudos_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionRoute", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", null)
+                        .WithOne("Route")
+                        .HasForeignKey("CyPersonalWebsite.Api.Data.SessionRoute", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_routes_training_sessions_session_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionSet", b =>
@@ -2111,6 +2245,8 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.Navigation("Comments");
 
                     b.Navigation("Exercises");
+
+                    b.Navigation("Route");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Workout", b =>

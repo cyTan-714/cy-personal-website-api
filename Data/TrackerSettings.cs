@@ -38,6 +38,12 @@ public class TrackerSettings
     // null if you haven't. It only ticks that step on the welcome card; the settings are above.
     public DateTime? SetUpAt { get; set; }
 
+    // Whether other people see the first and last 200 m of your runs' and hikes' routes. Off to start
+    // with: those ends are hidden, so a route that starts at home doesn't point at it (see
+    // Data/RoutePrivacy.cs). It's "show" rather than "hide" so that false, the value a new column gets,
+    // is the safe one; the API sends it to the site the other way round, as hideRouteEnds.
+    public bool ShowRouteEnds { get; set; }
+
     // Always stored in UTC, like the two times above
     public DateTime UpdatedAt { get; set; }
 
