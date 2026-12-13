@@ -1642,3 +1642,61 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=run
 
 # 32. Home's recent sessions carry the same outline
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+# ---------- Languages and error codes (Part 75, sign in as the test account first, above) ----------
+
+# 1. /me now says your language: "language": "en" (every account from before is English)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# 2. Choose Chinese: answers like /me, with "language": "zh"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/language
+Content-Type: application/json
+
+{ "language": "zh" }
+
+###
+
+# 3. A language the site doesn't have: 400, with errors.Language in English and
+#    codes.Language[0].code = "languageInvalid"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/language
+Content-Type: application/json
+
+{ "language": "fr" }
+
+###
+
+# 4. A code with a value in it: a name that's taken gives 409 with "code": "exerciseNameTaken" and
+#    "args": { "name": "Bench press" }, next to the same English detail as before
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/exercises
+Content-Type: application/json
+
+{ "name": "Bench press", "muscle": "chest", "equipment": "barbell" }
+
+###
+
+# 5. An email in Chinese: with the language still zh, ask for a password reset. Without a Resend key the
+#    email goes to the API's console: subject 重设你的密码, and the link ends in &lang=zh.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "test@example.com" }
+
+###
+
+# 6. Back to English
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/language
+Content-Type: application/json
+
+{ "language": "en" }
+
+###
+
+# 7. A problem reply's code: the wrong password gives 401 with "code": "wrongEmailOrPassword"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "not-the-password" }

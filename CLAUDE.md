@@ -16,6 +16,8 @@ The API for my personal site and its exercise tracker: ASP.NET Core minimal APIs
 - Design for many members, not just the site's owner (me).
 - Keep each file's line endings as they are (CRLF).
 - Update the README's endpoint table when an endpoint changes.
+- Error messages have codes for the site's translations (Endpoints/ErrorCodes.cs, matched by the English text). When you add or change a message, add or change its line there, and tell me the site needs the matching apiErrors text in en.json and zh.json.
+- Emails come in the member's language (AppUser.Language, en or zh): a new or changed email needs its Chinese version in Services/Emails.cs too.
 
 ## Member privacy: a MUST rule
 - Never show a member's email address to anyone but the site's owner and the member themself, and never let anyone else find it out. Visitors and other members must not see it, receive it or be able to guess it: not in an API response, a page, a share card, an error message, a log anyone else can read, or an email to someone else.
