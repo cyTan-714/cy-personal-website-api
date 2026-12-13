@@ -79,6 +79,14 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("how_you_know_me");
 
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasDefaultValue("en")
+                        .HasColumnName("language");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("lockout_enabled");

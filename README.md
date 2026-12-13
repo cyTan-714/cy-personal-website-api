@@ -20,7 +20,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/hello` | JSON with a `message` and the server's current UTC time (`serverTime`) |
 | POST | `/api/pings` | Saves a ping and returns the same JSON plus `pingCount`, the total so far. Limited to 30 requests a minute |
 | GET | `/api/auth/registration` | `{ "open": true }` or `{ "open": false }`: whether sign-up is open |
-| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`). Needs `howYouKnowMe` (up to 500 characters); `displayName` is optional, up to 40 characters, without @. Emails a link to confirm the address; the account then waits for the owner's approval (see Accounts below). An email that already has an account gets the same 200 answer, and the address's owner gets an email instead, so sign-up never tells who has an account |
+| POST | `/api/auth/register` | Creates an account, only while sign-up is open (`Auth:AllowRegistration`). Needs `howYouKnowMe` (up to 500 characters); `displayName` is optional, up to 40 characters, without @. Emails a link to confirm the address; the account then waits for the owner's approval (see Accounts below). An email that already has an account gets the same 200 answer, and the address's owner gets an email instead, so sign-up never tells who has an account. An optional `language` (`en` or `zh`, the site's language at the time) decides which language the emails come in |
 | POST | `/api/auth/confirm-email` | Confirms an email address from the link's `userId` and `token` (204), and tells the owner about the new sign-up. 400 if the link has expired (after a day) or isn't valid |
 | POST | `/api/auth/confirm-email/resend` | Emails a new confirmation link to `email` if it has an unconfirmed account, at most once every 2 minutes. Always 204, so it never tells who has an account |
 | POST | `/api/auth/login` | Signs in and sets the login cookie. Limited to 10 attempts a minute; 5 wrong passwords lock the account for 5 minutes. The right password with an unconfirmed email gives 403 with `"code": "emailNotConfirmed"` |
@@ -32,9 +32,10 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | DELETE | `/api/auth/avatar/photo` | Approved members. Removes your photo; if it was your picture you're back to initials on green. Answers like `/api/auth/me` |
 | GET | `/api/avatars/{code}` | Anyone. An uploaded photo, by the code in a picture's key (`photo-<code>`). Cached for a year (a new upload gets a new code), `nosniff`, 404 for an unknown code |
 | PUT | `/api/auth/display-name` | Changes or clears (`null` or blank) your display name, the name other people see on your public sessions and reviews. Up to 40 characters, without @. Answers like `/api/auth/me`. Works for accounts still waiting, too |
-| GET | `/api/auth/handle/check?handle=aina` | Approved members. Whether a handle could be yours, for the site to say as you type: `handle` as it would be saved (lower case), `available`, and `error` when it breaks a rule. Your own handle counts as available. Never says who has a handle |
+| PUT | `/api/auth/language` | Chooses the site's language for you, `{ "language": "en" }` or `"zh"` (Simplified Chinese): your emails come in it, and the site switches to it when you sign in. 400 with a code for anything else. Answers like `/api/auth/me`. Works for accounts still waiting, too |
+| GET | `/api/auth/handle/check?handle=aina` | Approved members. Whether a handle could be yours, for the site to say as you type: `handle` as it would be saved (lower case), `available`, and `error` when it breaks a rule. Your own handle counts as available. Never says who has a handle, plus `code` and `args` for that error (see Error codes below) |
 | PUT | `/api/auth/handle` | Approved members. Chooses, changes or clears (`null` or blank) your handle, your page's address (`/u/aina`). 3 to 20 letters, numbers and `_`, saved in lower case; not the start of your email. 409 when it's taken or one of the site's own words. Answers like `/api/auth/me` |
-| GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner) and `handle` (your page's address, or null) and `avatar` (your picture's key, or null for initials; `photo-<code>` for an uploaded photo) and `photo` (the key of the photo you uploaded, even while you use an icon, or null), or 401. Works for accounts still waiting, too |
+| GET | `/api/auth/me` | The signed-in user's email, display name, `isOwner` (whether they're the site's owner) and `approved` (false while waiting for the owner) and `handle` (your page's address, or null) and `avatar` (your picture's key, or null for initials; `photo-<code>` for an uploaded photo) and `photo` (the key of the photo you uploaded, even while you use an icon, or null) and `language` (`en` or `zh`), or 401. Works for accounts still waiting, too |
 | GET | `/api/members` | Owner only. Accounts that confirmed their email: `waiting` (oldest first) and `approved` (most recently approved first), each with its email, display name, `howYouKnowMe`, `createdAt`, `approvedAt` and `avatar` |
 | GET | `/api/members/waiting-count` | Owner only. `{ "count": 2 }`: how many accounts are waiting, for the badge on the Members link |
 | POST | `/api/members/{id}/approve` | Owner only. Lets the account in and emails them (204). Approving twice changes nothing |
@@ -97,6 +98,10 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | DELETE | `/api/weight/{date}` | Deletes a day's weigh-in |
 | PUT | `/api/weight/goal` | Sets or changes your goal: gain, lose or keep, a target weight and an optional date |
 | DELETE | `/api/weight/goal` | Removes your goal |
+
+### Error codes
+
+Every error the site shows comes with a code next to its English text, so the site can show it in the member's language. A problem reply gets `code` (and `args` when the message has values in it, such as an exercise's name): `{ "detail": "Wrong email or password.", "code": "wrongEmailOrPassword" }`. A validation reply gets `codes`, shaped like `errors`: `{ "errors": { "Name": ["Give the workout a name of up to 60 characters."] }, "codes": { "Name": [{ "code": "workoutName", "args": null }] } }`. The English text is unchanged, and a message without a code gets `null`. The list is in `Endpoints/ErrorCodes.cs`, matched by the English text, so changing a message means changing its line there too.
 
 ## Visitor stats
 

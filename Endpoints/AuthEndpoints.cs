@@ -8,8 +8,9 @@ using Microsoft.Extensions.Caching.Memory;
 namespace CyPersonalWebsite.Api.Endpoints;
 
 // What the site sends to sign up and to sign in. A record is a small class
-// for carrying data, filled in from the JSON body of the request.
-public record RegisterRequest(string Email, string Password, string? DisplayName, string? HowYouKnowMe);
+// for carrying data, filled in from the JSON body of the request. Language is the site's language
+// when signing up ("en" or "zh"), for the emails; a site from before Part 75 leaves it out (English).
+public record RegisterRequest(string Email, string Password, string? DisplayName, string? HowYouKnowMe, string? Language = null);
 public record LoginRequest(string? Email, string? Password);
 
 // What the site sends from the link in the confirmation email, and to ask for a new link
@@ -25,17 +26,27 @@ public record HandleRequest(string? Handle);
 // A new picture, such as "kettlebell-sky", or null (or blank) for your initials on green
 public record AvatarRequest(string? Avatar);
 
+// The site's language for you, "en" or "zh"
+public record LanguageRequest(string? Language);
+
 // Whether a handle could be yours, for the site to say so as you type: the handle as it would be
 // saved (lower case), Available, and Error when it breaks a rule. Your own handle counts as available.
-public record HandleCheckResponse(string? Handle, bool Available, string? Error);
+// Code and Args are Error's code and values (Endpoints/ErrorCodes.cs), for the site to show it in
+// the member's language.
+public record HandleCheckResponse(string? Handle, bool Available, string? Error)
+{
+    public string? Code => ErrorCodes.Find(Error)?.Code;
+    public Dictionary<string, string>? Args => ErrorCodes.Find(Error)?.Args;
+}
 
 // What the API sends back about a user. Never the password hash. IsOwner says the account has the
 // Owner role (see Data/SiteOwner.cs): only then does the site show the visitor stats. Approved is
 // false while the account waits for the owner (see Data/MemberApproval.cs). Handle is your page's
 // address, or null when you haven't chosen one. Avatar is your picture's key, or null for initials.
 // Photo is the key of the photo you uploaded ("photo-..."), even while you use an icon, so the site can
-// offer it again; null when you have none. Only ever sent to you.
-public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar, string? Photo);
+// offer it again; null when you have none. Language is the site's language you chose ("en" or "zh").
+// Only ever sent to you.
+public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar, string? Photo, string Language);
 
 public static class AuthEndpoints
 {
@@ -94,6 +105,9 @@ public static class AuthEndpoints
                 });
             }
 
+            // The language the site was in, for the emails. Anything unknown is English.
+            var language = Languages.Clean(request.Language) ?? Languages.English;
+
             var user = new AppUser
             {
                 UserName = request.Email,
@@ -101,6 +115,7 @@ public static class AuthEndpoints
                 DisplayName = displayName,
                 HowYouKnowMe = howYouKnowMe,
                 CreatedAt = DateTime.UtcNow,
+                Language = language,
             };
 
             // Identity checks the password rules first, and only then the email (its format, then
@@ -122,7 +137,7 @@ public static class AuthEndpoints
 
             // The same answer for a new email and a taken one: what the person sent, with no account
             // details. A new account isn't the owner yet: the role is given when the API starts.
-            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null, Avatar: null, Photo: null));
+            return Results.Ok(new UserResponse(request.Email, displayName, IsOwner: false, Approved: false, Handle: null, Avatar: null, Photo: null, Language: language));
         }).RequireRateLimiting("auth");
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
@@ -287,6 +302,37 @@ public static class AuthEndpoints
             return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
+        // Choose the site's language: your emails come in it, and the site switches to it when you sign
+        // in on another device. Answers like /me. Waiting accounts can do it too.
+        auth.MapPut("/language", async (LanguageRequest request, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            // Like Laravel's Rule::in(['en', 'zh'])
+            var language = Languages.Clean(request.Language);
+            if (language is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["Language"] = ["Use en or zh."],
+                });
+            }
+
+            user.Language = language;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                return Results.ValidationProblem(ToErrors(result));
+            }
+
+            var isOwner = principal.IsInRole(SiteOwner.Role);
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
+        }).RequireAuthorization(MemberApproval.SignedInPolicy);
+
         // Could this handle be yours? For the site's field, as you type. It says only whether the
         // handle is free, never anything about who has it. Approved members only, like having a page.
         auth.MapGet("/handle/check", async (string? handle, ClaimsPrincipal principal, UserManager<AppUser> users) =>
@@ -410,7 +456,7 @@ public static class AuthEndpoints
     {
         var photoId = await db.MemberPhotos.Where(p => p.UserId == user.Id).Select(p => p.Id).FirstOrDefaultAsync();
         var photo = photoId is null ? null : MemberPhotos.KeyFor(photoId);
-        return new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar, photo);
+        return new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar, photo, user.Language);
     }
 
     // The same words for a handle someone has and one of the site's own, so neither says more

@@ -178,6 +178,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 
+// Every error reply gets a code next to its English text, so the site can show it in the member's
+// language (Endpoints/ErrorCodes.cs). Results.Problem and Results.ValidationProblem go through this.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ErrorCodes.Add);
+
 // Clears visitors' shortened IP addresses after 60 days (see Services/VisitorIpCleanup.cs)
 builder.Services.AddHostedService<VisitorIpCleanup>();
 // Deletes accounts that didn't confirm their email within a week (see Services/UnconfirmedAccountCleanup.cs)

@@ -38,4 +38,9 @@ public class AppUser : IdentityUser
 
     // When the last confirmation email went out, so asking again and again can't flood someone's inbox
     public DateTime? ConfirmationSentAt { get; set; }
+
+    // The site's language for this member, "en" or "zh" (Data/Languages.cs): their emails come in it,
+    // and the site switches to it when they sign in. Accounts made before it existed are "en".
+    [MaxLength(Languages.MaxLength)]
+    public string Language { get; set; } = Languages.English;
 }
