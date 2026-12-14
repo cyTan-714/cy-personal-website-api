@@ -9,6 +9,23 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
+// `dotnet run -- generate-vapid-keys` prints a new key pair for notifications (Services/PushOptions.cs)
+// and stops, like a one-off artisan command. Put the two keys in Render and in your user secrets.
+if (args.Contains("generate-vapid-keys"))
+{
+    var keys = WebPush.VapidHelper.GenerateVapidKeys();
+    Console.WriteLine("A new key pair for notifications. Keep the private key secret: never in the repo.");
+    Console.WriteLine();
+    Console.WriteLine("On this computer, run these two lines:");
+    Console.WriteLine($"  dotnet user-secrets set \"Push:VapidPublicKey\" \"{keys.PublicKey}\"");
+    Console.WriteLine($"  dotnet user-secrets set \"Push:VapidPrivateKey\" \"{keys.PrivateKey}\"");
+    Console.WriteLine();
+    Console.WriteLine("On Render (Environment), add two variables, each with only the key as its value:");
+    Console.WriteLine($"  Push__VapidPublicKey   {keys.PublicKey}");
+    Console.WriteLine($"  Push__VapidPrivateKey  {keys.PrivateKey}");
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Websites allowed to call this API from the browser (list is in appsettings.json).
@@ -162,6 +179,14 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueLimit = 0;
     });
 
+    // At most 20 test notifications a minute in total, so "Send a test" can't be used to flood phones
+    options.AddFixedWindowLimiter("push-test", limiter =>
+    {
+        limiter.PermitLimit = 20;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+
     // At most 120 visitor events a minute in total: plenty for real visits,
     // while a script can't fill the database
     options.AddFixedWindowLimiter("events", limiter =>
@@ -203,6 +228,15 @@ else
 {
     builder.Services.AddSingleton<IMailer, LogMailer>();
 }
+
+// Notifications on members' phones (Part 81): the keys from the "Push" settings, a queue the endpoints
+// drop notifications in, and a background worker that sends them (Services/PushQueue.cs)
+var push = builder.Configuration.GetSection(PushOptions.Section).Get<PushOptions>() ?? new PushOptions();
+push.Validate();
+builder.Services.AddSingleton(push);
+builder.Services.AddSingleton<PushQueue>();
+builder.Services.AddHttpClient<PushSender>(http => http.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHostedService<PushWorker>();
 
 // A small in-memory cache, like Laravel's 'array' cache store. Password reset uses it to space out emails.
 builder.Services.AddMemoryCache();
@@ -273,5 +307,7 @@ app.MapFeedEndpoints();
 app.MapKudosEndpoints();
 // Members' uploaded photos: uploading and removing your own, and the address that shows one
 app.MapAvatarPhotoEndpoints();
+// Notifications on members' phones: turning them on for a phone, which ones you get, a test
+app.MapPushEndpoints();
 
 app.Run();

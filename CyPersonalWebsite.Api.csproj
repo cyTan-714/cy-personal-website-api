@@ -9,15 +9,20 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Notifications on members' phones: encrypts and signs Web Push messages (Services/PushSender.cs) -->
+    <PackageReference Include="ClosureOSS.WebPush" Version="2.6.0" />
     <!-- snake_case names for tables and columns -->
     <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
     <!-- Keeps the keys that protect the login cookie in the database -->
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
     <!-- Accounts (ASP.NET Core Identity), stored with EF Core -->
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- ClosureOSS.WebPush brings 10.0.2 of this, which has a known security flaw (GHSA-jhxf-6qff-p2jg);
+         asking for the patched version here makes the whole app use it -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- Needed by the dotnet ef tool (migrations); not shipped with the app -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>

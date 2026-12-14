@@ -43,4 +43,13 @@ public class AppUser : IdentityUser
     // and the site switches to it when they sign in. Accounts made before it existed are "en".
     [MaxLength(Languages.MaxLength)]
     public string Language { get; set; } = Languages.English;
+
+    // Notifications this member turned off, for every phone where the app has notifications on
+    // (Data/PushDevice.cs). Stored as "off" so that false, the value a new column gets, means on: a
+    // member who turns notifications on for a phone gets both unless they switch one off. They're
+    // shown to the site the other way round, as kudos and newSignUps (Endpoints/PushEndpoints.cs).
+    public bool KudosPushOff { get; set; }
+
+    // Only the site's owner hears about new sign-ups
+    public bool SignUpPushOff { get; set; }
 }

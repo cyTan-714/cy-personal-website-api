@@ -142,7 +142,7 @@ public static class AuthEndpoints
 
         // Confirm an email address, from the link in the email. The site's /confirm-email page sends
         // the link's user and token here. Once confirmed, the owner hears about the new sign-up.
-        auth.MapPost("/confirm-email", async (ConfirmEmailRequest request, UserManager<AppUser> users, IMailer mailer, IConfiguration config) =>
+        auth.MapPost("/confirm-email", async (ConfirmEmailRequest request, UserManager<AppUser> users, IMailer mailer, IConfiguration config, PushQueue push) =>
         {
             var user = string.IsNullOrEmpty(request.UserId) ? null : await users.FindByIdAsync(request.UserId);
             if (user is null || string.IsNullOrEmpty(request.Token))
@@ -173,6 +173,11 @@ public static class AuthEndpoints
             if (!string.IsNullOrWhiteSpace(ownerEmail) && user.ApprovedAt is null)
             {
                 await mailer.SendAsync(Emails.NewSignUp(ownerEmail.Trim(), user, SiteLinks.To(config, "/dashboard/members")));
+            }
+            // And on the owner's phones, if notifications are on there (Services/PushQueue.cs)
+            if (user.ApprovedAt is null)
+            {
+                push.Add(new PushJob.NewSignUp());
             }
 
             return Results.NoContent();

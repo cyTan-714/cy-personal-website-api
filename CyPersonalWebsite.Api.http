@@ -1700,3 +1700,57 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 { "email": "test@example.com", "password": "not-the-password" }
+
+###
+
+# Part 81: notifications. Sign in first (the login request near the top). Without Push keys in your user
+# secrets, the API writes each notification to its console instead of sending it.
+
+# 1. The public key: null until you set Push:VapidPublicKey and Push:VapidPrivateKey
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/push/public-key
+
+###
+
+# 2. A made-up phone. Real ones come from the browser; this one only lives in the database.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/subscription
+Content-Type: application/json
+
+{ "endpoint": "https://web.push.apple.com/test-phone-1", "keys": { "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", "auth": "tBHItJI5svbpez7KI4CCXg" } }
+
+###
+
+# 3. Not a push service: 400 with "code": "pushEndpointInvalid"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/subscription
+Content-Type: application/json
+
+{ "endpoint": "https://example.com/not-a-push-service", "keys": { "p256dh": "abc", "auth": "def" } }
+
+###
+
+# 4. A test notification: 202, then the console shows "Notifications are on" (or the real send)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/push/test
+Content-Type: application/json
+
+{ "endpoint": "https://web.push.apple.com/test-phone-1" }
+
+###
+
+# 5. Which notifications you get. As the owner (Site:OwnerEmail) newSignUps is true; anyone else gets null.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/push/settings
+
+###
+
+# 6. Kudos off
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/settings
+Content-Type: application/json
+
+{ "kudos": false }
+
+###
+
+# 7. The phone stops getting them
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/push/subscription/remove
+Content-Type: application/json
+
+{ "endpoint": "https://web.push.apple.com/test-phone-1" }
+

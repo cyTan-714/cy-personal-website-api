@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using CyPersonalWebsite.Api.Data;
+using CyPersonalWebsite.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
@@ -25,8 +27,9 @@ public static class KudosEndpoints
     {
         var kudos = app.MapGroup("/api/sessions/{id:int}/kudos").RequireAuthorization();
 
-        // Give kudos. Giving it again changes nothing (like firstOrCreate in Laravel).
-        kudos.MapPut("/", async (int id, ClaimsPrincipal user, AppDbContext db) =>
+        // Give kudos. Giving it again changes nothing (like firstOrCreate in Laravel). A new kudos tells the
+        // session's author on their phones, if they have notifications on (Services/PushQueue.cs).
+        kudos.MapPut("/", async (int id, ClaimsPrincipal user, AppDbContext db, PushQueue push, IMemoryCache cache) =>
         {
             var userId = user.GetUserId();
             var ownerId = await SessionOwnerAsync(db, id);
@@ -46,6 +49,13 @@ public static class KudosEndpoints
                 try
                 {
                     await db.SaveChangesAsync();
+                    // Once an hour per member and session at most, so taking kudos back and giving it
+                    // again can't buzz someone's phone over and over
+                    if (cache.TryGetValue(("kudos-push", id, userId), out _) is false)
+                    {
+                        cache.Set(("kudos-push", id, userId), true, TimeSpan.FromHours(1));
+                        push.Add(new PushJob.Kudos(id, userId));
+                    }
                 }
                 catch (DbUpdateException)
                 {
