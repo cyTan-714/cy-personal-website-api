@@ -98,6 +98,12 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | DELETE | `/api/weight/{date}` | Deletes a day's weigh-in |
 | PUT | `/api/weight/goal` | Sets or changes your goal: gain, lose or keep, a target weight and an optional date |
 | DELETE | `/api/weight/goal` | Removes your goal |
+| GET | `/api/push/public-key` | The public half of the notification key pair, `{ "publicKey" }`, which a phone needs to turn notifications on. `null` while the `Push` keys aren't set |
+| PUT | `/api/push/subscription` | This phone gets your notifications: the browser's subscription, `{ "endpoint", "keys": { "p256dh", "auth" } }`. Only https addresses at Apple's, Google's, Mozilla's or Microsoft's push services. Sending it again updates the keys; an address another account had moves to you. At most 10 phones an account (the oldest go) |
+| POST | `/api/push/subscription/remove` | This phone stops getting your notifications: `{ "endpoint" }`. 204 either way |
+| POST | `/api/push/test` | Sends a test notification to one of your phones in a moment: `{ "endpoint" }`. 202, or 404 when it isn't yours. 20 a minute in total |
+| GET | `/api/push/settings` | Which notifications you get, on every phone: `{ "kudos", "newSignUps" }`. `newSignUps` is only the owner's: `null` for everyone else |
+| PUT | `/api/push/settings` | Changes them; either can be left out |
 
 ### Error codes
 
@@ -153,6 +159,23 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 The role travels in the login cookie, so after it's first given, sign out and back in once. An account created after the API started gets the role at the next start. An email isn't a password, but it is half of a sign-in, so yours stays out of the repo too.
 
 `Site:Url` is the website's address, for the links in emails: `https://tancheeyang.com` in `appsettings.json`, and `http://localhost:5173` in `appsettings.Development.json`.
+
+`Push:VapidPublicKey` and `Push:VapidPrivateKey` are the key pair that signs notifications to members' phones (Web Push), and `Push:Subject` tells Apple and Google whose they are: the site's address, never an email. Make the pair once with `dotnet run -- generate-vapid-keys`, then:
+
+- **Render:** add `Push__VapidPublicKey` and `Push__VapidPrivateKey` under Environment
+- **Your computer:** `dotnet user-secrets set "Push:VapidPublicKey" "<public key>"`, and the same for the private one
+
+The private key is a secret: never in the repo. Changing the pair later means every phone has to turn notifications on again. Without the keys nothing is sent; the API writes what it would have sent to its log, and `/api/push/public-key` answers `null`, so the site keeps the switch hidden.
+
+## Notifications
+
+Members can get notifications on their phones, only in the installed app (the site turns them on there, from Settings > Notifications). It's free: Apple and Google deliver Web Push messages at no cost, signed with our own key pair.
+
+- **Kudos on your session**, for everyone who leaves it on. More within six hours are counted in the newest one ("Mei and 2 others gave kudos"), which replaces the last one on the phone. The same person taking kudos back and giving it again doesn't send another within the hour.
+- **New sign-up waiting**, for the owner only, when someone confirms their email. No name in it: the Members page has the details.
+- Text in the member's language, with display names only, never an email.
+
+Endpoints only drop a notification in a queue and answer straight away; a background worker sends it (`Services/PushQueue.cs`), like a queued notification in Laravel. A phone whose address the push service no longer knows (404 or 410) is forgotten. The queue lives in memory, so a notification can be lost if the free server restarts at that moment.
 
 ## Accounts
 

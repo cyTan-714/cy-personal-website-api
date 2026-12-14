@@ -39,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WeighIn> WeighIns => Set<WeighIn>();
     public DbSet<BodyGoal> BodyGoals => Set<BodyGoal>();
     public DbSet<MemberPhoto> MemberPhotos => Set<MemberPhoto>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -186,6 +187,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             // A member's zones go with their account (foreignId('user_id')->cascadeOnDelete())
             zones.HasOne<AppUser>().WithMany().HasForeignKey(z => z.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Phones that get a member's notifications (Data/PushDevice.cs). An address belongs to one
+        // account at a time, and goes with the account.
+        builder.Entity<PushDevice>(devices =>
+        {
+            devices.HasIndex(d => d.Endpoint).IsUnique();
+            devices.HasIndex(d => d.UserId);
+            devices.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<SessionKudos>(kudos =>

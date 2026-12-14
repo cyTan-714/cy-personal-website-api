@@ -48,6 +48,8 @@ public static class ErrorCodes
         new("uploadPhotoFirst", "Upload a photo first."),
         new("photoTooBig", "Keep the photo under {kb} KB."),
         new("photoType", "Use a WebP, JPEG or PNG picture."),
+        new("pushEndpointInvalid", "That isn't a notification address this site can use."),
+        new("pushKeysInvalid", "The phone's notification keys are missing or not valid."),
         new("languageInvalid", "Use en or zh."),
         new("approveFailed", "Couldn't approve this account. Try again."),
         new("alreadyApproved", "This account is already approved."),
