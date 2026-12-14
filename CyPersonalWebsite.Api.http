@@ -190,21 +190,21 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/starters
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
 Content-Type: application/json
 
-{ "name": "Push day", "exerciseIds": [1, 5, 42, 46, 61] }
+{ "name": "Push day", "exerciseIds": [1, 5, 42, 46, 61], "cover": "chest" }
 
 ###
 
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
 Content-Type: application/json
 
-{ "name": "Pull day", "exerciseIds": [12, 15, 17, 19, 51] }
+{ "name": "Pull day", "exerciseIds": [12, 15, 17, 19, 51], "cover": "back" }
 
 ###
 
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
 Content-Type: application/json
 
-{ "name": "Leg day", "exerciseIds": [25, 29, 28, 38] }
+{ "name": "Leg day", "exerciseIds": [25, 29, 28, 38], "cover": "legs" }
 
 ###
 
@@ -214,6 +214,38 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/workouts
 Content-Type: application/json
 
 { "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57] }
+
+###
+
+# Covers (Part 83). Give workout 4 the arms cover: GET /api/workouts then shows "cover": "arms"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/4
+Content-Type: application/json
+
+{ "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57], "cover": "arms" }
+
+###
+
+# Save without "cover", like the site from before covers: the arms cover stays
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/4
+Content-Type: application/json
+
+{ "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57] }
+
+###
+
+# A cover that isn't on the list: 400 with errors.cover "Pick one of the covers shown." (code workoutCover)
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/4
+Content-Type: application/json
+
+{ "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57], "cover": "sunset" }
+
+###
+
+# "" takes the cover away: back to a plain card ("cover": null)
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/workouts/4
+Content-Type: application/json
+
+{ "name": "Chest + Biceps day", "exerciseIds": [1, 5, 7, 53, 56, 57], "cover": "" }
 
 ###
 

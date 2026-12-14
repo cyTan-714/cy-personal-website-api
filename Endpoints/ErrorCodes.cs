@@ -45,6 +45,7 @@ public static class ErrorCodes
         new("handleChars", "Use only letters, numbers and _."),
         new("handleFromEmail", "That's the start of your email address. Everyone sees your handle, so pick something else."),
         new("avatarInvalid", "Pick one of the pictures and colours shown."),
+        new("workoutCover", "Pick one of the covers shown."),
         new("uploadPhotoFirst", "Upload a photo first."),
         new("photoTooBig", "Keep the photo under {kb} KB."),
         new("photoType", "Use a WebP, JPEG or PNG picture."),

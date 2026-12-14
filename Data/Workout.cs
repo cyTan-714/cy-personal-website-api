@@ -19,6 +19,10 @@ public class Workout
     // True for the Push, Pull and Leg days every account starts with
     public bool IsStarter { get; set; }
 
+    // The picture on its card, a key from Data/WorkoutCovers.cs such as "chest", or null for a plain card
+    [MaxLength(WorkoutCovers.MaxLength)]
+    public string? Cover { get; set; }
+
     // Always stored in UTC
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

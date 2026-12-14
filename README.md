@@ -65,11 +65,11 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | POST | `/api/exercises` | Adds an exercise of your own. 409, with the existing id, if the name is taken |
 | PUT | `/api/exercises/{id}` | Renames one of your own exercises, or changes its group or equipment |
 | PUT | `/api/exercises/{id}/step` | Gives an exercise its own weight step, or `null` for the default |
-| GET | `/api/workouts` | Your workouts in order, with their exercise names and when you last did each |
-| GET | `/api/workouts/starters` | Push, Pull and Leg day as templates, with their exercises, to start a new workout from. Nothing is saved |
+| GET | `/api/workouts` | Your workouts in order, with their exercise names, when you last did each, and each one's `cover` |
+| GET | `/api/workouts/starters` | Push, Pull and Leg day as templates, with their exercises and `cover`, to start a new workout from. Nothing is saved |
 | GET | `/api/workouts/{id}` | One workout with its exercises |
-| POST | `/api/workouts` | Creates a workout from a name and a list of exercise ids |
-| PUT | `/api/workouts/{id}` | Saves a workout's new name and exercises |
+| POST | `/api/workouts` | Creates a workout from a name, a list of exercise ids and, optionally, a `cover` |
+| PUT | `/api/workouts/{id}` | Saves a workout's new name and exercises, and its `cover` when sent (left out keeps it, `""` takes it away) |
 | PUT | `/api/workouts/order` | Puts your workouts in a new order |
 | DELETE | `/api/workouts/{id}` | Deletes a workout. Its sessions stay |
 | GET | `/api/workouts/{id}/draft?before=` | A new session filled in from last time, with best sets and weight steps. `before` (optional) fills it from the sessions before that time, for a session added afterwards |
@@ -121,6 +121,7 @@ The gym, bouldering, body weight, the dashboard and the public tracker page are 
 
 - **Exercises:** 80 built-in ones in `Data/StarterExercises.cs`, added by a migration. Their ids (1 to 999) never change, because sessions point at them. Exercises people add themselves are numbered from 1000.
 - **Workouts:** a new account starts with none. Push, Pull and Leg day are templates to start one from (`Data/StarterWorkouts.cs`, `GET /api/workouts/starters`). Accounts set up before that were given a copy of each on their first visit, and keep them.
+- **Workout covers:** each workout can have a cover, the picture on its card on the site's Workouts page. It's a key from `Data/WorkoutCovers.cs` (`chest`, `back`, `legs`, `glutes`, `arms`, `core`, `shoulders`, `fullbody`), and the site has the pictures, so only the key is stored; `null` is a plain card. The templates come with theirs (Push day `chest`, Pull day `back`, Leg day `legs`), and the AddWorkoutCovers migration gave the same covers to existing workouts named exactly Push day, Pull day or Leg day. Members pick a cover for their own workouts. Leaving `cover` out of a save keeps the cover, so the site from before covers can't wipe one.
 - **Two ways to log:** live, while you train (a timer runs and you tick sets off), or afterwards, by entering a past date and start time (and how long it took, if you remember), then the sets. The API saves both the same way; a session without an end time is shown without a length.
 - **Sessions:** the phone keeps a session until the server has saved it, and gives it a `clientId`, so a session sent twice is saved once.
 - **Weights:** a dumbbell weight is for one dumbbell, so it counts twice in the volume. Only ticked-off sets count towards volume and records.

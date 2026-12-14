@@ -4,23 +4,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Endpoints;
 
-// What the site sends to create a workout or save changes to one: the name, and the
-// exercises in order, by id
-public record SaveWorkoutRequest(string Name, List<int> ExerciseIds);
+// What the site sends to create a workout or save changes to one: the name, the exercises in
+// order, by id, and its cover (Data/WorkoutCovers.cs). Cover left out keeps the one it has, so a
+// site from before covers can't wipe them; "" takes it away.
+public record SaveWorkoutRequest(string Name, List<int> ExerciseIds, string? Cover = null);
 
 // Your workouts in the order you want them, by id
 public record WorkoutOrderRequest(List<int> WorkoutIds);
 
 // A workout in your list: enough for its card
-public record WorkoutListItem(int Id, string Name, bool IsStarter, List<string> ExerciseNames, DateTime? LastDoneAt);
+public record WorkoutListItem(int Id, string Name, bool IsStarter, List<string> ExerciseNames, DateTime? LastDoneAt, string? Cover);
 
 // A workout with its exercises, for the edit screen
-public record WorkoutResponse(int Id, string Name, bool IsStarter, List<WorkoutExerciseResponse> Exercises);
+public record WorkoutResponse(int Id, string Name, bool IsStarter, List<WorkoutExerciseResponse> Exercises, string? Cover);
 
 public record WorkoutExerciseResponse(int ExerciseId, string Name, Muscle? Muscle, Equipment Equipment);
 
-// A starter workout to begin a new one from: its name and exercises, the way the edit screen shows them
-public record StarterTemplate(string Name, List<WorkoutExerciseResponse> Exercises);
+// A starter workout to begin a new one from: its name and exercises, the way the edit screen shows them,
+// and its cover
+public record StarterTemplate(string Name, List<WorkoutExerciseResponse> Exercises, string Cover);
 
 // The starting point for a new session, filled in from last time. RestSeconds is null
 // when the rest timer is off. Visibility is your default, until you choose at the end.
@@ -60,6 +62,7 @@ public static class WorkoutEndpoints
                     w.Id,
                     w.Name,
                     w.IsStarter,
+                    w.Cover,
                     ExerciseNames = w.Exercises.OrderBy(we => we.Position).Select(we => we.Exercise.Name).ToList(),
                     // The latest session started from this workout, worked out by the database
                     LastDoneAt = db.TrainingSessions.Where(s => s.WorkoutId == w.Id).Max(s => (DateTime?)s.StartedAt),
@@ -67,7 +70,7 @@ public static class WorkoutEndpoints
                 .ToListAsync();
 
             return Results.Ok(workouts
-                .Select(w => new WorkoutListItem(w.Id, w.Name, w.IsStarter, w.ExerciseNames, w.LastDoneAt))
+                .Select(w => new WorkoutListItem(w.Id, w.Name, w.IsStarter, w.ExerciseNames, w.LastDoneAt, w.Cover))
                 .ToList());
         });
 
@@ -87,7 +90,8 @@ public static class WorkoutEndpoints
                     template.Exercises
                         .Select(name => exercises[name])
                         .Select(e => new WorkoutExerciseResponse(e.Id, e.Name, e.Muscle, e.Equipment))
-                        .ToList()))
+                        .ToList(),
+                    template.Cover))
                 .ToList());
         });
 
@@ -103,7 +107,8 @@ public static class WorkoutEndpoints
             var userId = user.GetUserId();
             var name = TrackerRules.CleanName(request.Name);
             var exerciseIds = request.ExerciseIds ?? [];
-            var errors = await ValidateAsync(db, userId, name, exerciseIds);
+            var (cover, coverError) = WorkoutCovers.Clean(request.Cover);
+            var errors = await ValidateAsync(db, userId, name, exerciseIds, coverError);
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
@@ -116,6 +121,7 @@ public static class WorkoutEndpoints
                 UserId = userId,
                 Name = name,
                 Position = lastPosition + 1,
+                Cover = cover,
                 CreatedAt = now,
                 UpdatedAt = now,
                 Exercises = exerciseIds
@@ -141,13 +147,19 @@ public static class WorkoutEndpoints
 
             var name = TrackerRules.CleanName(request.Name);
             var exerciseIds = request.ExerciseIds ?? [];
-            var errors = await ValidateAsync(db, userId, name, exerciseIds);
+            var (cover, coverError) = WorkoutCovers.Clean(request.Cover);
+            var errors = await ValidateAsync(db, userId, name, exerciseIds, coverError);
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
             }
 
             workout.Name = name;
+            // Only when the site sent one: an older site leaves it out, and that keeps the cover
+            if (request.Cover is not null)
+            {
+                workout.Cover = cover;
+            }
             workout.UpdatedAt = DateTime.UtcNow;
             // Exercises that stay keep their row and get their new place, the rest are removed,
             // and new ones are added. SaveChanges works out the INSERT, UPDATE and DELETE statements.
@@ -266,13 +278,18 @@ public static class WorkoutEndpoints
         workout.Exercises
             .OrderBy(we => we.Position)
             .Select(we => new WorkoutExerciseResponse(we.ExerciseId, we.Exercise.Name, we.Exercise.Muscle, we.Exercise.Equipment))
-            .ToList());
+            .ToList(),
+        workout.Cover);
 
-    // The checks for a workout's name and exercises. Each exercise must be built-in or yours.
+    // The checks for a workout's name, exercises and cover. Each exercise must be built-in or yours.
     private static async Task<Dictionary<string, string[]>> ValidateAsync(
-        AppDbContext db, string userId, string name, List<int> exerciseIds)
+        AppDbContext db, string userId, string name, List<int> exerciseIds, string? coverError)
     {
         var errors = new Dictionary<string, string[]>();
+        if (coverError is not null)
+        {
+            errors["cover"] = [coverError];
+        }
         if (name.Length is 0 or > 60)
         {
             errors["name"] = ["Give the workout a name of up to 60 characters."];
