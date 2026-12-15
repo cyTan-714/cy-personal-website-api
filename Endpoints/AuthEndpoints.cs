@@ -29,6 +29,9 @@ public record AvatarRequest(string? Avatar);
 // The site's language for you, "en" or "zh"
 public record LanguageRequest(string? Language);
 
+// What the site sends to pick an accent colour (Part 91)
+public record AccentColourRequest(string? AccentColour);
+
 // Whether a handle could be yours, for the site to say so as you type: the handle as it would be
 // saved (lower case), Available, and Error when it breaks a rule. Your own handle counts as available.
 // Code and Args are Error's code and values (Endpoints/ErrorCodes.cs), for the site to show it in
@@ -46,7 +49,7 @@ public record HandleCheckResponse(string? Handle, bool Available, string? Error)
 // Photo is the key of the photo you uploaded ("photo-..."), even while you use an icon, so the site can
 // offer it again; null when you have none. Language is the site's language you chose ("en" or "zh").
 // Only ever sent to you.
-public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar, string? Photo, string Language);
+public record UserResponse(string Email, string? DisplayName, bool IsOwner, bool Approved, string? Handle, string? Avatar, string? Photo, string Language, string AccentColour = AccentColours.Default);
 
 public static class AuthEndpoints
 {
@@ -338,6 +341,37 @@ public static class AuthEndpoints
             return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
         }).RequireAuthorization(MemberApproval.SignedInPolicy);
 
+        // Pick the tracker's accent colour: saved on the account, so every device you sign in on uses
+        // it. Answers like /me. Only changes what you see, so there's nothing to approve first.
+        auth.MapPut("/accent-colour", async (AccentColourRequest request, ClaimsPrincipal principal, UserManager<AppUser> users, AppDbContext db) =>
+        {
+            var user = await users.GetUserAsync(principal);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            // Like Laravel's Rule::in(['green', 'blue', ...])
+            var colour = AccentColours.Clean(request.AccentColour);
+            if (colour is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["AccentColour"] = [AccentColourInvalid],
+                });
+            }
+
+            user.AccentColour = colour;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                return Results.ValidationProblem(ToErrors(result));
+            }
+
+            var isOwner = principal.IsInRole(SiteOwner.Role);
+            return Results.Ok(await ToResponseAsync(db, user, isOwner, user.ApprovedAt is not null || isOwner));
+        }).RequireAuthorization(MemberApproval.SignedInPolicy);
+
         // Could this handle be yours? For the site's field, as you type. It says only whether the
         // handle is free, never anything about who has it. Approved members only, like having a page.
         auth.MapGet("/handle/check", async (string? handle, ClaimsPrincipal principal, UserManager<AppUser> users) =>
@@ -461,8 +495,11 @@ public static class AuthEndpoints
     {
         var photoId = await db.MemberPhotos.Where(p => p.UserId == user.Id).Select(p => p.Id).FirstOrDefaultAsync();
         var photo = photoId is null ? null : MemberPhotos.KeyFor(photoId);
-        return new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar, photo, user.Language);
+        return new(user.Email ?? "", user.DisplayName, isOwner, approved, user.Handle, user.Avatar, photo, user.Language, user.AccentColour);
     }
+
+    // Matches accentColourInvalid in ErrorCodes.cs
+    private const string AccentColourInvalid = "Pick one of the colours shown.";
 
     // The same words for a handle someone has and one of the site's own, so neither says more
     private const string HandleTaken = "That handle is taken. Try another.";

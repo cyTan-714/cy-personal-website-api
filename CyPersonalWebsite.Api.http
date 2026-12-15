@@ -1786,3 +1786,35 @@ Content-Type: application/json
 
 { "endpoint": "https://web.push.apple.com/test-phone-1" }
 
+
+###
+
+# ---------- Accent colour (Part 91, sign in as the test account first, above) ----------
+
+# 1. /me now says your colour: "accentColour": "green" (every account from before is green)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
+
+###
+
+# 2. Pick violet: answers like /me, with "accentColour": "violet". Upper case and spaces are fine.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
+Content-Type: application/json
+
+{ "accentColour": " Violet " }
+
+###
+
+# 3. A colour the site doesn't have: 400, with errors.AccentColour and
+#    codes.AccentColour[0].code = "accentColourInvalid"
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
+Content-Type: application/json
+
+{ "accentColour": "gold" }
+
+###
+
+# 4. Back to green
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
+Content-Type: application/json
+
+{ "accentColour": "green" }

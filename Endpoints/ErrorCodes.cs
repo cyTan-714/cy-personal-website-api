@@ -52,6 +52,7 @@ public static class ErrorCodes
         new("pushEndpointInvalid", "That isn't a notification address this site can use."),
         new("pushKeysInvalid", "The phone's notification keys are missing or not valid."),
         new("languageInvalid", "Use en or zh."),
+        new("accentColourInvalid", "Pick one of the colours shown."),
         new("approveFailed", "Couldn't approve this account. Try again."),
         new("alreadyApproved", "This account is already approved."),
         new("deleteAccountFailed", "Couldn't delete this account. Try again."),

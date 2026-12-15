@@ -44,6 +44,11 @@ public class AppUser : IdentityUser
     [MaxLength(Languages.MaxLength)]
     public string Language { get; set; } = Languages.English;
 
+    // The accent colour this member picked for the tracker, one of Data/AccentColours.cs. Saved on the
+    // account so it follows them to every device. Accounts from before it existed are "green".
+    [MaxLength(AccentColours.MaxLength)]
+    public string AccentColour { get; set; } = AccentColours.Default;
+
     // Notifications this member turned off, for every phone where the app has notifications on
     // (Data/PushDevice.cs). Stored as "off" so that false, the value a new column gets, means on: a
     // member who turns notifications on for a phone gets both unless they switch one off. They're

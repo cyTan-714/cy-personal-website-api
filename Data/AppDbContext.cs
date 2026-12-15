@@ -63,6 +63,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             users.Property(user => user.CreatedAt).HasDefaultValueSql("now()");
             // Accounts that existed before languages get English, which is what they've had all along
             users.Property(user => user.Language).HasDefaultValue(Languages.English);
+            // Accounts from before accent colours keep the green the site has always had
+            users.Property(user => user.AccentColour).HasDefaultValue(AccentColours.Default);
             // One account per handle. Postgres treats every NULL as different, so any number of accounts
             // can have no handle. Handles are saved in lower case, so this also stops Aina next to aina.
             users.HasIndex(user => user.Handle).IsUnique();
