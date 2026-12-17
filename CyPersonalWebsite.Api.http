@@ -1818,3 +1818,43 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
 Content-Type: application/json
 
 { "accentColour": "green" }
+
+# ---------- Weekly coach's note (Part 109, sign in as the test account first, above) ----------
+# Without Groq:ApiKey in your user secrets you get a sample note ("Sample note (no AI key set) ...").
+# With a key, the first GET of the week takes a few seconds while the model writes it.
+
+# 1. Before choosing: "status": "notAsked" and last week's weekStart (Monday) and weekEnd (Sunday)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note
+
+###
+
+# 2. Turn it on: { "on": true }
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings/coach-note
+Content-Type: application/json
+
+{ "on": true }
+
+###
+
+# 3. The note: "status": "ready" with "note", "tip" and "language". If you logged nothing last week:
+#    "restWeek" (the model isn't asked). Send it twice: the second answer comes from the database.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note
+
+###
+
+# 4. Owner only (the test account is the owner in Development): write it again, 3 times a day.
+#    "rewritesLeft" goes down; the 4th time is 429 with "code": "coachRewriteLimit"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note/rewrite
+
+###
+
+# 5. Settings now say "coachNoteOn": true
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+
+###
+
+# 6. Turn it off: { "on": false }, and your saved notes are deleted. GET /api/coach-note then says "off".
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings/coach-note
+Content-Type: application/json
+
+{ "on": false }

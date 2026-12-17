@@ -10,6 +10,7 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 - PostgreSQL on Neon's free plan, with Entity Framework Core and migrations
 - Accounts with ASP.NET Core Identity, signed in with a secure cookie
 - Docker, using a multi-stage build
+- A weekly coach's note written by an AI model (Groq's free plan), asked from C# with HttpClient
 - Hosted on Render's free plan, deployed automatically on every push to `main`
 
 ## Endpoints
@@ -59,8 +60,11 @@ It runs at **https://api.tancheeyang.com**. It handles the site's Ping button, u
 | GET | `/api/feed?before=&beforeId=&limit=10` | The Community feed: everyone's Community, Public summary and Public sessions (yours too), newest first, all in full, each with who it's by (`author`: display name, `isOwner`, handle, `avatar`), `isYours` and, on your own, `kudosFrom` (who gave kudos); with `hasMore`. Pages like the tracker page; Home asks for `?limit=3`. Never a note, comment or email |
 | GET | `/api/dashboard` | The dashboard's numbers: this week against your weekly target (with `runM`, `hikeM` and `climbM`, this week's runs and hikes in metres), your streak, body weight, a year of activity, the grade pyramid, personal records and recent sessions (each with its `recordCount`, as in `/api/sessions`), and `onFootRecords`, your latest ten run and hike records, newest first. `showWelcome`: whether Home shows the welcome card (no sessions yet, and not closed); `setUp`: whether the first-time setup was saved |
 | POST | `/api/dashboard/welcome/dismiss` | Closes the welcome card for good (204). Sending it again keeps the first time |
-| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, and `setUp` (whether the first-time setup was saved). The first visit to the tracker sets the account up |
+| GET | `/api/settings` | Your tracker settings: rest timer, default visibility, weight steps, weekly target, `setUp` (whether the first-time setup was saved) and `coachNoteOn`. The first visit to the tracker sets the account up |
 | PUT | `/api/settings` | Saves the settings. `weeklyTarget` can be left out, and then it stays as it is. `setUp: true` marks the first-time setup saved; left out or false changes nothing |
+| GET | `/api/coach-note` | Your coach's note for last week (`weekStart` Monday to `weekEnd` Sunday). `status` says what Home shows: `notAsked` (offer it), `off`, `ready` (with `note`, `tip` and `language`), `restWeek` (nothing logged; the model isn't asked) or `unavailable` (no note this time). Written the first time you ask in a week, then read from the database. Only numbers and exercise names are sent to the model. `rewritesLeft` is for the owner. Rate limit `coach` |
+| POST | `/api/coach-note/rewrite` | Owner only: writes last week's note again, 3 times a day (429 after that, 502 if the model doesn't answer) |
+| PUT | `/api/settings/coach-note` | `{ "on": true }` turns the weekly note on, `false` off (and deletes your saved notes). Either one stops Home offering it |
 | GET | `/api/exercises` | The 80 built-in exercises plus your own, each with its weight step |
 | POST | `/api/exercises` | Adds an exercise of your own. 409, with the existing id, if the name is taken |
 | PUT | `/api/exercises/{id}` | Renames one of your own exercises, or changes its group or equipment |
@@ -167,6 +171,13 @@ The role travels in the login cookie, so after it's first given, sign out and ba
 - **Your computer:** `dotnet user-secrets set "Push:VapidPublicKey" "<public key>"`, and the same for the private one
 
 The private key is a secret: never in the repo. Changing the pair later means every phone has to turn notifications on again. Without the keys nothing is sent; the API writes what it would have sent to its log, and `/api/push/public-key` answers `null`, so the site keeps the switch hidden.
+
+`Groq:ApiKey` is the key for the AI model that writes the weekly coach's note, on [Groq](https://console.groq.com)'s free plan (no card). `Groq:Model` (`openai/gpt-oss-120b`) and `Groq:ReasoningEffort` (`low`; empty for a model that doesn't reason) are in `appsettings.json`. The free plan allows 10 requests a minute and 100 a day for that model. Turn on zero data retention in Groq's Data Controls, so Groq keeps nothing it's sent. How the coach's note works, end to end: [docs/coach-note.md](docs/coach-note.md). The key is a secret:
+
+- **Render:** add `Groq__ApiKey` under Environment
+- **Your computer**, only to get real notes while testing: `dotnet user-secrets set "Groq:ApiKey" "<key>"`
+
+The API asks for an `ILlmClient` (`Services/Llm.cs`): `GroqClient` (`Services/GroqClient.cs`) sends one HTTPS request to Groq's OpenAI-style chat API, with no package. Without a key, `LogLlm` stands in: on your computer it answers a sample, so the feature works without a key, and on Render it answers nothing, so nothing is sent and nothing can be charged. A failed or slow answer (20 s) is logged, never with what was sent, and never fails the request.
 
 ## Notifications
 

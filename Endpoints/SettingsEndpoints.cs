@@ -8,6 +8,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // as it is, so a version of the site from before the weekly target can still save the other settings.
 // SetUp: GET says whether you've saved the first-time setup; PUT with true marks it saved (the
 // setup page sends it). Left out or false, nothing changes: setting up can't be undone.
+// CoachNoteOn: GET says whether the weekly coach's note is on. PUT ignores it: the note has its own
+// endpoint, PUT /api/settings/coach-note (Endpoints/CoachNoteEndpoints.cs).
 public record SettingsData(
     bool RestTimerOn,
     int RestSeconds,
@@ -16,7 +18,8 @@ public record SettingsData(
     decimal DumbbellStep,
     decimal MachineStep,
     int? WeeklyTarget = null,
-    bool? SetUp = null);
+    bool? SetUp = null,
+    bool? CoachNoteOn = null);
 
 public static class SettingsEndpoints
 {
@@ -90,5 +93,6 @@ public static class SettingsEndpoints
         settings.DumbbellStep,
         settings.MachineStep,
         settings.WeeklyTarget,
-        settings.SetUpAt is not null);
+        settings.SetUpAt is not null,
+        settings.CoachNoteOn);
 }
