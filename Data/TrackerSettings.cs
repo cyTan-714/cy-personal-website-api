@@ -44,6 +44,13 @@ public class TrackerSettings
     // is the safe one; the API sends it to the site the other way round, as hideRouteEnds.
     public bool ShowRouteEnds { get; set; }
 
+    // The weekly coach's note (Part 109): whether this member turned it on, and when they last answered
+    // (Turn on, Not now, or the switch in Settings). Off and unanswered to start with, so nothing is sent
+    // to the AI model until the member chooses to; null means Home still offers it.
+    public bool CoachNoteOn { get; set; }
+
+    public DateTime? CoachNoteAnsweredAt { get; set; }
+
     // Always stored in UTC, like the two times above
     public DateTime UpdatedAt { get; set; }
 

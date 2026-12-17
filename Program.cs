@@ -187,6 +187,15 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueLimit = 0;
     });
 
+    // At most 60 coach's note requests a minute in total (Part 109). Most are answered from the database;
+    // the AI model is asked once a week per member at most, under a daily limit of its own.
+    options.AddFixedWindowLimiter("coach", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+
     // At most 120 visitor events a minute in total: plenty for real visits,
     // while a script can't fill the database
     options.AddFixedWindowLimiter("events", limiter =>
@@ -228,6 +237,21 @@ else
 {
     builder.Services.AddSingleton<IMailer, LogMailer>();
 }
+
+// The AI model behind the weekly coach's note (Part 108): Groq's free plan when there's a key
+// (Services/GroqClient.cs), and a stand-in when there isn't (Services/Llm.cs), the same switch as emails.
+var groq = builder.Configuration.GetSection(GroqOptions.Section).Get<GroqOptions>() ?? new GroqOptions();
+if (!string.IsNullOrWhiteSpace(groq.ApiKey))
+{
+    builder.Services.AddSingleton(groq);
+    builder.Services.AddHttpClient<ILlmClient, GroqClient>(http => GroqClient.Configure(http, groq));
+}
+else
+{
+    builder.Services.AddSingleton<ILlmClient, LogLlm>();
+}
+// Writes the notes: the week's facts, one question to the model, a check of the answer (Part 109)
+builder.Services.AddScoped<CoachNoteWriter>();
 
 // Notifications on members' phones (Part 81): the keys from the "Push" settings, a queue the endpoints
 // drop notifications in, and a background worker that sends them (Services/PushQueue.cs)
@@ -309,5 +333,7 @@ app.MapKudosEndpoints();
 app.MapAvatarPhotoEndpoints();
 // Notifications on members' phones: turning them on for a phone, which ones you get, a test
 app.MapPushEndpoints();
+// The weekly coach's note on Home, written by an AI model, and turning it on or off
+app.MapCoachNoteEndpoints();
 
 app.Run();

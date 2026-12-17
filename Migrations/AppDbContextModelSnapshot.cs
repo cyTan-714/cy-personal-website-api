@@ -207,6 +207,73 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("body_goals", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.CoachNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("model");
+
+                    b.Property<int>("RewritesThatDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("rewrites_that_day");
+
+                    b.Property<DateOnly?>("RewrittenOn")
+                        .HasColumnType("date")
+                        .HasColumnName("rewritten_on");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("tip");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start");
+
+                    b.HasKey("Id")
+                        .HasName("pk_coach_notes");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_coach_notes_created_at");
+
+                    b.HasIndex("UserId", "WeekStart")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coach_notes_user_id_week_start");
+
+                    b.ToTable("coach_notes", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -1497,6 +1564,14 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("barbell_step");
 
+                    b.Property<DateTime?>("CoachNoteAnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("coach_note_answered_at");
+
+                    b.Property<bool>("CoachNoteOn")
+                        .HasColumnType("boolean")
+                        .HasColumnName("coach_note_on");
+
                     b.Property<string>("DefaultVisibility")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2014,6 +2089,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_body_goals_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.CoachNote", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_coach_notes_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
