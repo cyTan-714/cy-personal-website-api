@@ -351,7 +351,7 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
-            // Like Laravel's Rule::in(['green', 'blue', ...])
+            // Like Laravel's Rule::in(['peach', 'green', ...])
             var colour = AccentColours.Clean(request.AccentColour);
             if (colour is null)
             {
