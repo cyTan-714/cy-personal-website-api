@@ -45,7 +45,7 @@ public class AppUser : IdentityUser
     public string Language { get; set; } = Languages.English;
 
     // The accent colour this member picked for the tracker, one of Data/AccentColours.cs. Saved on the
-    // account so it follows them to every device. Accounts from before it existed are "green".
+    // account so it follows them to every device. A new account starts with "peach".
     [MaxLength(AccentColours.MaxLength)]
     public string AccentColour { get; set; } = AccentColours.Default;
 

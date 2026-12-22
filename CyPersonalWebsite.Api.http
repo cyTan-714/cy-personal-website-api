@@ -1791,7 +1791,7 @@ Content-Type: application/json
 
 # ---------- Accent colour (Part 91, sign in as the test account first, above) ----------
 
-# 1. /me now says your colour: "accentColour": "green" (every account from before is green)
+# 1. /me now says your colour: "accentColour": "peach" (Part 122: the default, and everyone who had green)
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/auth/me
 
 ###
@@ -1813,11 +1813,21 @@ Content-Type: application/json
 
 ###
 
-# 4. Back to green
+# 4. Green is still a choice
 PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
 Content-Type: application/json
 
 { "accentColour": "green" }
+
+###
+
+# 5. Back to peach, the default (Part 122)
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/auth/accent-colour
+Content-Type: application/json
+
+{ "accentColour": "peach" }
+
+###
 
 # ---------- Weekly coach's note (Part 109, sign in as the test account first, above) ----------
 # Without Groq:ApiKey in your user secrets you get a sample note ("Sample note (no AI key set) ...").

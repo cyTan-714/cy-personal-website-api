@@ -33,7 +33,7 @@ namespace CyPersonalWebsite.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
-                        .HasDefaultValue("green")
+                        .HasDefaultValue("peach")
                         .HasColumnName("accent_colour");
 
                     b.Property<int>("AccessFailedCount")
