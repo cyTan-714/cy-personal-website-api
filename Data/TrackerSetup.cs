@@ -1,3 +1,4 @@
+using CyPersonalWebsite.Api.Endpoints;
 using Microsoft.EntityFrameworkCore;
 
 namespace CyPersonalWebsite.Api.Data;
@@ -18,7 +19,13 @@ public static class TrackerSetup
             return settings;
         }
 
-        settings = new TrackerSettings { UserId = userId, UpdatedAt = DateTime.UtcNow };
+        settings = new TrackerSettings
+        {
+            UserId = userId,
+            UpdatedAt = DateTime.UtcNow,
+            // Everything on the site is new to a new member, so "What's new" starts from today
+            WhatsNewSeenOn = MalaysiaTime.Today(),
+        };
         db.TrackerSettings.Add(settings);
 
         try

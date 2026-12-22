@@ -54,6 +54,8 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // author's privacy zones and hidden ends cut out, in pieces of [latitude, longitude], thinned to about
 // 120 points (see RouteOutlines.cs). Null when there's no route, nothing is left to show, or the page
 // doesn't load outlines (a place's page, which has no runs).
+// An activity's Sport and OwnActivity (its name and icon) say what kind it is, so a summary has them too.
+// Its Effort, Details and ActivityRecords only come with a session shown in full.
 public record PublicSession(
     int Id,
     SessionType Type,
@@ -79,7 +81,12 @@ public record PublicSession(
     int? DistanceM,
     int? ElevationGainM,
     List<OnFootRecordResponse> OnFootRecords,
-    List<List<double[]>>? RouteOutline);
+    List<List<double[]>>? RouteOutline,
+    Sport? Sport,
+    OwnActivityResponse? OwnActivity,
+    Effort? Effort,
+    ActivityDetails? Details,
+    List<ActivityRecordResponse> ActivityRecords);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -197,6 +204,7 @@ public static class PublicTrackerEndpoints
     private static ILookup<int, PersonalRecord> RecordsBySession(DashboardEndpoints.HistoryRows history) =>
         DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends)
             .Concat(DashboardEndpoints.OnFootRecords(history.Sessions))
+            .Concat(DashboardEndpoints.ActivityRecords(history.Sessions))
             .ToLookup(record => record.SessionId);
 
     // The hardest grade ever sent in the sessions this viewer can see, in the grade system with the most
@@ -324,6 +332,13 @@ public static class PublicTrackerEndpoints
             OnFootRecords: inFull
                 ? records.OfType<OnFootRecord>().OrderBy(r => r.Kind).Select(SessionEndpoints.ToOnFootResponse).ToList()
                 : [],
-            RouteOutline: inFull ? outline : null);
+            RouteOutline: inFull ? outline : null,
+            totals.Sport,
+            totals.OwnActivity,
+            Effort: inFull ? totals.Effort : null,
+            Details: inFull ? totals.Details : null,
+            ActivityRecords: inFull
+                ? records.OfType<ActivityRecord>().Select(SessionEndpoints.ToActivityRecordResponse).ToList()
+                : []);
     }
 }

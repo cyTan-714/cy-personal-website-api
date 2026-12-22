@@ -8,7 +8,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // What the coach's note is written from (Part 109): the numbers of one finished week, worked out here in
 // C# from the same rows as the dashboard. The model gets these facts and nothing else: no name, email,
 // handle, session titles, notes, places or routes. Exercise names are sent, the member's own included,
-// because a note about "bench press" says more than one about "exercise 12".
+// because a note about "bench press" says more than one about "exercise 12". An activity is sent as its
+// sport ("badminton"), and the member's own activities only as "otherActivity", never by name.
 public record CoachFacts(
     DateOnly WeekStart,
     DateOnly WeekEnd,
@@ -64,12 +65,21 @@ public static class CoachFactsBuilder
             week.Select(s => MalaysiaTime.DateOf(s.StartedAt)).Distinct().Order()
                 .Select(day => day.DayOfWeek.ToString()).ToList(),
             week.Where(s => s.EndedAt is not null).Sum(s => (int)(s.EndedAt!.Value - s.StartedAt).TotalMinutes),
-            week.GroupBy(s => s.Type).ToDictionary(group => Camel(group.Key.ToString()), group => group.Count()),
+            week.GroupBy(KindName).ToDictionary(group => group.Key, group => group.Count()),
             await GymAsync(db, week, weekSets, sets, start, weekBefore),
             Climbs(week, weekSends),
             Foot(week),
             RecordLines(sessions, sets, sends, InWeek));
     }
+
+    // "gym", "run", "badminton": what kind of session it was, in a word the model understands
+    private static string KindName(DashboardEndpoints.SessionRow session) => (session.Type, session.Sport) switch
+    {
+        (SessionType.Trained, _) => "trainedWithoutDetails",
+        (SessionType.Activity, null or Sport.Other) => "otherActivity",
+        (SessionType.Activity, Sport sport) => Camel(sport.ToString()),
+        _ => Camel(session.Type.ToString()),
+    };
 
     private static async Task<CoachGymFacts?> GymAsync(
         AppDbContext db, List<DashboardEndpoints.SessionRow> week, List<DashboardEndpoints.SetRow> weekSets,
@@ -170,6 +180,11 @@ public static class CoachFactsBuilder
                 OnFootRecordKind.LongestHike => $"Longest hike: {Km(record.Value)} (before: {Km(record.Previous)})",
                 _ => $"Biggest climb on a hike: {record.Value} m up (before: {record.Previous} m)",
             });
+        }
+        foreach (var record in DashboardEndpoints.ActivityRecords(sessions).Where(r => inWeek(r.StartedAt)).Reverse())
+        {
+            var name = record.Kind == ActivityRecordKind.LongestSwim ? "Longest swim" : "Longest ride";
+            lines.Add(Invariant($"{name}: {record.Value / 1000.0:0.0#} km (before: {record.Previous / 1000.0:0.0#} km)"));
         }
         return lines.Where(line => line.Length > 0).Take(10).ToList();
     }

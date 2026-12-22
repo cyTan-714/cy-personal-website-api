@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace CyPersonalWebsite.Api.Data;
 
@@ -23,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<ExerciseStep> ExerciseSteps => Set<ExerciseStep>();
+    public DbSet<OwnActivity> OwnActivities => Set<OwnActivity>();
     public DbSet<Workout> Workouts => Set<Workout>();
     public DbSet<WorkoutExercise> WorkoutExercises => Set<WorkoutExercise>();
     public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
@@ -143,10 +145,34 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // A place can't be deleted while sessions point at it, so your history keeps its places
             sessions.HasOne(s => s.Place).WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.NoAction);
             sessions.Property(s => s.GradeSystem).HasConversion<string>().HasMaxLength(20);
+            sessions.Property(s => s.Sport).HasConversion<string>().HasMaxLength(20);
+            sessions.Property(s => s.Effort).HasConversion<string>().HasMaxLength(20);
+            // Your own activities are never deleted, only taken off the list (RemovedAt), so your history
+            // keeps their names. NoAction still lets a whole account go, as for exercises below.
+            sessions.HasOne(s => s.OwnActivity).WithMany().HasForeignKey(s => s.OwnActivityId).OnDelete(DeleteBehavior.NoAction);
+            // The sport's details as one JSON column: C# to JSON on the way in and back on the way out,
+            // like $casts in Laravel. The comparer tells EF when they changed, by comparing the JSON.
+            sessions.Property(s => s.Details)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    details => details!.ToJson(),
+                    json => ActivityDetails.FromJson(json),
+                    new ValueComparer<ActivityDetails>(
+                        (a, b) => (a == null ? null : a.ToJson()) == (b == null ? null : b.ToJson()),
+                        details => details.ToJson().GetHashCode(),
+                        details => details));
             // The database itself refuses to save the same session twice (see ClientId)
             sessions.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();
             // Lists of sessions are always "yours, newest first"
             sessions.HasIndex(s => new { s.UserId, s.StartedAt });
+        });
+
+        builder.Entity<OwnActivity>(activities =>
+        {
+            activities.Property(a => a.Icon).HasConversion<string>().HasMaxLength(20);
+            activities.HasOne<AppUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+            // No two with the same name for the same member
+            activities.HasIndex(a => new { a.UserId, a.Name }).IsUnique();
         });
 
         builder.Entity<SessionExercise>(items =>

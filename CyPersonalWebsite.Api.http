@@ -1868,3 +1868,120 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/settings/coach-note
 Content-Type: application/json
 
 { "on": false }
+
+###
+
+# ---------- Other sports, "I trained today" and What's new (Part 127, sign in as the test account first, above) ----------
+# Each session needs a new clientId, and {{$guid}} makes one.
+
+# 1. Badminton: 201, with "sport": "badminton" and the games under "details"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "badminton", "title": "Badminton with friends",
+  "startedAt": "2026-12-20T12:00:00Z", "endedAt": "2026-12-20T13:30:00Z", "visibility": "private", "effort": "hard",
+  "details": { "format": "doubles", "games": [{ "you": 21, "them": 17 }, { "you": 15, "them": 21 }] }
+}
+
+###
+
+# 2. A pool swim: 40 laps of 25 m, so "distanceM" comes back as 1000 without being sent
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "swimming", "title": "Evening swim",
+  "startedAt": "2026-12-18T11:30:00Z", "endedAt": "2026-12-18T12:15:00Z", "visibility": "private",
+  "details": { "pool": "pool25", "laps": 40, "stroke": "freestyle" }
+}
+
+###
+
+# 3. A longer swim later on: "activityRecords" says longestSwim, 1500 (previous 1000)
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "swimming", "title": "Long swim",
+  "startedAt": "2026-12-19T11:30:00Z", "endedAt": "2026-12-19T12:30:00Z", "visibility": "private",
+  "details": { "pool": "pool50", "laps": 30 }
+}
+
+###
+
+# 4. Muay Thai without saying what you did: 400, with "muayThaiWork" under "codes"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "muayThai", "title": "Muay Thai",
+  "startedAt": "2026-12-17T11:30:00Z", "endedAt": "2026-12-17T12:30:00Z", "visibility": "private",
+  "details": { "rounds": 5, "roundMinutes": 3 }
+}
+
+###
+
+# 5. An activity of your own: 201 with its id. Send it again: 409 with "code": "ownActivityTaken"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/activities
+Content-Type: application/json
+
+{ "name": "Pickleball", "icon": "racket" }
+
+###
+
+# 6. A session of it. Use the id from 5 (or from this list) as ownActivityId.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/activities
+
+###
+
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "other", "ownActivityId": 1, "title": "Pickleball",
+  "startedAt": "2026-12-16T11:30:00Z", "endedAt": "2026-12-16T12:30:00Z", "visibility": "private"
+}
+
+###
+
+# 7. The kinds you've logged, for History's filter, then only the swims
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/kinds
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?sport=swimming
+
+###
+
+# 8. "I trained today" on a day with nothing logged (leave "date" out for today): 201. Send it again:
+#    409 with "code": "trainedDayTaken". Pick another date if that day already has a session.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/trained
+Content-Type: application/json
+
+{ "clientId": "{{$guid}}", "date": "2026-12-15" }
+
+###
+
+# 9. The real session on that day takes its place: GET /api/sessions?type=trained is empty again
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "yoga", "title": "Slow yoga",
+  "startedAt": "2026-12-15T11:30:00Z", "endedAt": "2026-12-15T12:15:00Z", "visibility": "private", "effort": "easy",
+  "details": { "style": "yin", "focus": ["hips", "back"] }
+}
+
+###
+
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?type=trained
+
+###
+
+# 10. What's new: 204, then GET /api/dashboard ends with "whatsNewSeenOn": "2026-12-28". An earlier
+#     date changes nothing.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/whats-new/seen
+Content-Type: application/json
+
+{ "date": "2026-12-28" }

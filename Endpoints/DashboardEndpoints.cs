@@ -11,6 +11,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // ShowWelcome: whether Home shows the welcome card (no sessions yet, and you haven't closed it).
 // SetUp: whether you've saved the first-time setup, which ticks its step on that card. Both come
 // last, so a site from before them just doesn't read them.
+// ActivityRecords: your latest swim and ride records. WhatsNewSeenOn: the date of the newest "What's new"
+// you've seen, null for none; the site shows its pop-up when it has a later one.
 public record DashboardResponse(
     DateOnly Today,
     WeekSummary ThisWeek,
@@ -22,7 +24,12 @@ public record DashboardResponse(
     List<SessionListItem> RecentSessions,
     bool ShowWelcome,
     bool SetUp,
-    List<OnFootRecord> OnFootRecords);
+    List<OnFootRecord> OnFootRecords,
+    List<ActivityRecord> ActivityRecords,
+    DateOnly? WhatsNewSeenOn);
+
+// What the site sends when you close "What's new": the date of the newest one it showed
+public record WhatsNewSeenRequest(DateOnly Date);
 
 // This week so far. Week is its number in the year, the way calendars number weeks (ISO weeks).
 // SessionsByDay has seven numbers, Monday first. LiftedKg adds up the volume of this week's gym
@@ -78,6 +85,7 @@ public record GradeCount(string Grade, int Sends);
 [JsonDerivedType(typeof(GymRecord), "gym")]
 [JsonDerivedType(typeof(BoulderingRecord), "bouldering")]
 [JsonDerivedType(typeof(OnFootRecord), "onFoot")]
+[JsonDerivedType(typeof(ActivityRecord), "activity")]
 public abstract record PersonalRecord(int SessionId, DateTime StartedAt);
 
 public record GymRecord(
@@ -109,6 +117,21 @@ public record OnFootRecord(
     int Value,
     int Previous) : PersonalRecord(SessionId, StartedAt);
 
+// A swim's or ride's record: the longest so far, in metres. In a list of its own too
+// (ActivityRecords), for the same reason.
+public record ActivityRecord(
+    int SessionId,
+    DateTime StartedAt,
+    ActivityRecordKind Kind,
+    int Value,
+    int Previous) : PersonalRecord(SessionId, StartedAt);
+
+public enum ActivityRecordKind
+{
+    LongestSwim,
+    LongestRide,
+}
+
 // In the order a session's records are listed. JSON sends them as "fastest1k", "longestRun" and so on.
 public enum OnFootRecordKind
 {
@@ -134,9 +157,10 @@ public static class DashboardEndpoints
     // The rows the numbers are added up from: sessions, their done sets and their sends. A session row
     // carries its type, and a run's or hike's distance and climb (null for the others). Efforts are its
     // route's fastest 1 km, 5 km and 10 km in seconds (SessionRoute.BestEffortSeconds): null without a
-    // route, empty when the route has no times.
+    // route, empty when the route has no times. Sport is an activity's.
     public sealed record SessionRow(
-        int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM, int[]? Efforts = null);
+        int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM, int[]? Efforts = null,
+        Sport? Sport = null);
 
     public sealed record SetRow(
         int SessionId,
@@ -172,7 +196,8 @@ public static class DashboardEndpoints
             // recent session set, for its PR badge
             var records = Records(sessions, sets, sends).ToList();
             var onFootRecords = OnFootRecords(sessions).ToList();
-            var recordCounts = records.Concat(onFootRecords)
+            var activityRecords = ActivityRecords(sessions).ToList();
+            var recordCounts = records.Concat(onFootRecords).Concat(activityRecords)
                 .GroupBy(record => record.SessionId)
                 .ToDictionary(group => group.Key, group => group.Count());
 
@@ -196,7 +221,22 @@ public static class DashboardEndpoints
                 // Worked out each time rather than stored: your first session hides the card by itself
                 settings.WelcomeDismissedAt is null && sessions.Count == 0,
                 settings.SetUpAt is not null,
-                onFootRecords.Take(RecordCount).ToList()));
+                onFootRecords.Take(RecordCount).ToList(),
+                activityRecords.Take(RecordCount).ToList(),
+                settings.WhatsNewSeenOn));
+        }).RequireAuthorization();
+
+        // Remembers the newest "What's new" you've seen, on every device: { "date": "2026-12-28" }. It only
+        // moves forward, so a phone still showing an older version of the site can't bring old news back.
+        app.MapPost("/api/dashboard/whats-new/seen", async (WhatsNewSeenRequest request, ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var settings = await TrackerSetup.EnsureAsync(db, user.GetUserId());
+            if (settings.WhatsNewSeenOn is null || settings.WhatsNewSeenOn < request.Date)
+            {
+                settings.WhatsNewSeenOn = request.Date;
+                await db.SaveChangesAsync();
+            }
+            return Results.NoContent();
         }).RequireAuthorization();
 
         // Closes the welcome card for good, on every device. Sending it again changes nothing, so
@@ -266,7 +306,8 @@ public static class DashboardEndpoints
                 s.Type,
                 s.DistanceM,
                 s.ElevationGainM,
-                s.Route != null ? s.Route.BestEffortSeconds : null))
+                s.Route != null ? s.Route.BestEffortSeconds : null,
+                s.Sport))
             .ToListAsync();
 
     private static WeekSummary ThisWeek(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends, DateOnly today, int target)
@@ -301,7 +342,7 @@ public static class DashboardEndpoints
             HardestOf(weekSends),
             thisWeek.Where(s => s.Type == SessionType.Run).Sum(s => s.DistanceM ?? 0),
             thisWeek.Where(s => s.Type == SessionType.Hike).Sum(s => s.DistanceM ?? 0),
-            thisWeek.Sum(s => s.ElevationGainM ?? 0));
+            thisWeek.Where(s => TrackerRules.HasDistance(s.Type)).Sum(s => s.ElevationGainM ?? 0));
     }
 
     // The gym volume of the sessions that started from one time up to another
@@ -546,6 +587,27 @@ public static class DashboardEndpoints
         }
 
         return records.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.SessionId).ThenBy(r => r.Kind);
+    }
+
+    // Every swim and ride record in the sessions given, newest first: each one longer than all of the same
+    // sport before it. The first sets none, and sessions that started at the same moment can't beat each
+    // other, as everywhere.
+    internal static IEnumerable<ActivityRecord> ActivityRecords(List<SessionRow> sessions)
+    {
+        var records = new List<ActivityRecord>();
+        foreach (var sport in sessions.Where(s => ActivityRules.HasRecords(s.Sport) && s.DistanceM > 0).GroupBy(s => s.Sport))
+        {
+            var kind = sport.Key == Sport.Swimming ? ActivityRecordKind.LongestSwim : ActivityRecordKind.LongestRide;
+            int? longest = null;
+            foreach (var moment in sport.GroupBy(s => s.StartedAt).OrderBy(group => group.Key))
+            {
+                records.AddRange(moment
+                    .Where(s => s.DistanceM > longest)
+                    .Select(s => new ActivityRecord(s.Id, s.StartedAt, kind, s.DistanceM!.Value, longest!.Value)));
+                longest = Math.Max(longest ?? 0, moment.Max(s => s.DistanceM!.Value));
+            }
+        }
+        return records.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.SessionId);
     }
 
     // What a run or hike put up for each kind of record, in the order they're listed
