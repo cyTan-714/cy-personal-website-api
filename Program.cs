@@ -314,6 +314,9 @@ app.MapMemberEndpoints();
 app.MapExerciseEndpoints();
 app.MapWorkoutEndpoints();
 app.MapSessionEndpoints();
+// "I trained today", and the activities members add themselves
+app.MapTrainedEndpoints();
+app.MapActivityEndpoints();
 app.MapSettingsEndpoints();
 app.MapPrivacyZoneEndpoints();
 app.MapWeightEndpoints();

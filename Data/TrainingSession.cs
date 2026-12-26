@@ -14,6 +14,12 @@ public enum SessionType
     Run,
     // A hike: the same as a run, with a slower pace and usually more climbing
     Hike,
+    // Another sport, such as badminton or yoga: its Sport says which, with that sport's own details
+    Activity,
+    // "I trained today": only that the member exercised that day and, if they said, what they did
+    // (TrainedAs), with nothing else about it, so the weekly target is right. See
+    // Endpoints/TrainedEndpoints.cs for its rules.
+    Trained,
 }
 
 // Who can see a session, from the most private to the most open. Members are people signed in to
@@ -38,7 +44,7 @@ public enum Visibility
 // One training session, such as Thursday's push day or Wednesday's bouldering. One row in
 // "training_sessions". A gym session has its exercises in "session_exercises" and their sets in
 // "session_sets"; a bouldering session has its problems in "session_climbs". Comments on either
-// kind are in "session_comments".
+// kind are in "session_comments". Another sport keeps its details in one JSON column (see Details).
 public class TrainingSession
 {
     public int Id { get; set; }
@@ -79,12 +85,30 @@ public class TrainingSession
     // but you can pick another. Null for gym sessions.
     public GradeSystem? GradeSystem { get; set; }
 
-    // Runs and hikes only: how far, in whole metres (6.21 km is 6210). Null for the gym and bouldering.
+    // Runs and hikes: how far, in whole metres (6.21 km is 6210). A swim, a ride or an activity of your
+    // own can have one too. Null for everything else, and when you didn't say.
     public int? DistanceM { get; set; }
 
-    // Runs and hikes only: how many metres it went up in all, when known. Null when you didn't say,
+    // Runs, hikes and rides: how many metres it went up in all, when known. Null when you didn't say,
     // which isn't the same as 0 (a flat run).
     public int? ElevationGainM { get; set; }
+
+    // "I trained today" only: what kind of session it was, such as Gym or Run. For Activity, Sport and
+    // OwnActivity below say which one. Null when you didn't say, and for every other type.
+    public SessionType? TrainedAs { get; set; }
+
+    // Activities only, from here to Details (see Data/Activities.cs): which sport it was
+    public Sport? Sport { get; set; }
+
+    // Which of your own activities it was, when Sport is Other
+    public int? OwnActivityId { get; set; }
+    public OwnActivity? OwnActivity { get; set; }
+
+    // How hard it felt, if you said
+    public Effort? Effort { get; set; }
+
+    // The sport's own details, such as badminton's games. Never null for an activity, always for the others.
+    public ActivityDetails? Details { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

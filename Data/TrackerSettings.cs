@@ -51,7 +51,13 @@ public class TrackerSettings
 
     public DateTime? CoachNoteAnsweredAt { get; set; }
 
-    // Always stored in UTC, like the two times above
+    // The date of the newest "What's new" on the site this member has seen, or null for none. The site
+    // shows its pop-up when it has news with a later date. Kept here, not on the phone, so it doesn't
+    // show again on the member's computer. A new account starts at the day it's set up (TrackerSetup),
+    // so new members don't get old news.
+    public DateOnly? WhatsNewSeenOn { get; set; }
+
+    // Always stored in UTC, like the times above
     public DateTime UpdatedAt { get; set; }
 
     // The step for an exercise that has no step of its own. Cable exercises use the

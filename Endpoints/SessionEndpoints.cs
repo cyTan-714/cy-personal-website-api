@@ -15,7 +15,10 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // ElevationGainM if you know how much it climbed. A run or hike imported from a GPX file also has its
 // Route: every point as [latitude, longitude, height in metres, seconds since the start], with height
 // and seconds null when the file has none. Then the API works out the distance and climb from the route
-// itself, and those replace the ones sent. The new fields come last and can be left out, so the site's
+// itself, and those replace the ones sent.
+// An activity (another sport) has its Sport, an EndedAt, that sport's Details and, if you said, an Effort.
+// A swim, a ride or an activity of your own can have a DistanceM, and a ride an ElevationGainM. When Sport
+// is "other", OwnActivityId says which of your own activities it is (see ActivityRules.cs). The new fields come last and can be left out, so the site's
 // older code, which never sends them, keeps working.
 public record SaveSessionRequest(
     Guid ClientId,
@@ -32,7 +35,11 @@ public record SaveSessionRequest(
     List<SessionClimbRequest>? Climbs,
     int? DistanceM = null,
     int? ElevationGainM = null,
-    List<double?[]>? Route = null);
+    List<double?[]>? Route = null,
+    Sport? Sport = null,
+    int? OwnActivityId = null,
+    Effort? Effort = null,
+    ActivityDetails? Details = null);
 
 public record SessionExerciseRequest(int ExerciseId, string? Note, List<SessionSetRequest> Sets);
 
@@ -44,8 +51,8 @@ public record SessionSetRequest(decimal WeightKg, int Reps, bool Done);
 public record SessionClimbRequest(string Grade, int Attempts, bool Sent, HoldColour? HoldColour, string? Note);
 
 // What the site sends to change a saved session: the same as saving it, without the clientId, the
-// workout and the type, which can't change. The exercises and sets, or the climbs, replace the old ones,
-// and so do a run's or hike's distance and climb.
+// workout, the type and the sport, which can't change. The exercises and sets, or the climbs, replace the
+// old ones, and so do a run's or hike's distance and climb, and an activity's effort and details.
 public record EditSessionRequest(
     string Title,
     DateTimeOffset StartedAt,
@@ -57,7 +64,15 @@ public record EditSessionRequest(
     GradeSystem? GradeSystem,
     List<SessionClimbRequest>? Climbs,
     int? DistanceM = null,
-    int? ElevationGainM = null);
+    int? ElevationGainM = null,
+    int? OwnActivityId = null,
+    Effort? Effort = null,
+    ActivityDetails? Details = null);
+
+// A kind of session you've logged and how many of it, for History's filter: one for each type, and for
+// activities one for each sport (your own activities together, as "other"). An "I trained today" counts as
+// what it says it was; "trained" is only the ones that don't say.
+public record SessionKind(SessionType Type, Sport? Sport, int Count);
 
 public record VisibilityRequest(Visibility Visibility);
 
@@ -77,6 +92,9 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // RouteOutline is a run's or hike's whole route as one piece of [latitude, longitude], thinned to about
 // 60 points for the small picture in your lists (null without a route, and on other people's pages,
 // which send PublicSession.RouteOutline, cut by your privacy zones, instead).
+// Sport, OwnActivity (its name and icon, when Sport is "other"), Effort and Details are an activity's, and
+// null for the others. A swim or ride with a distance has its DistanceM, like a run. TrainedAs is what an
+// "I trained today" says it was (null when it doesn't); for "activity", Sport and OwnActivity say which.
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -96,7 +114,12 @@ public record SessionListItem(
     int RecordCount,
     int? DistanceM,
     int? ElevationGainM,
-    List<List<double[]>>? RouteOutline = null);
+    List<List<double[]>>? RouteOutline = null,
+    Sport? Sport = null,
+    OwnActivityResponse? OwnActivity = null,
+    Effort? Effort = null,
+    ActivityDetails? Details = null,
+    SessionType? TrainedAs = null);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
@@ -105,7 +128,9 @@ public record SessionListItem(
 // oldest first, by display name and handle (see KudosEndpoints.cs). DistanceM and ElevationGainM are a
 // run's or hike's, and null for the others. HasRoute says a run or hike has a route to show on a map
 // (GET /api/sessions/{id}/route). OnFootRecords are the run and hike records it set, compared with the
-// sessions before it (see DashboardEndpoints.OnFootRecords), and empty for the others.
+// sessions before it (see DashboardEndpoints.OnFootRecords), and empty for the others. Sport to Details
+// are an activity's and TrainedAs an "I trained today"'s, as in SessionListItem, and ActivityRecords are the
+// records a swim or ride set.
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -132,11 +157,20 @@ public record SessionResponse(
     int? DistanceM,
     int? ElevationGainM,
     bool HasRoute,
-    List<OnFootRecordResponse> OnFootRecords);
+    List<OnFootRecordResponse> OnFootRecords,
+    Sport? Sport,
+    OwnActivityResponse? OwnActivity,
+    Effort? Effort,
+    ActivityDetails? Details,
+    List<ActivityRecordResponse> ActivityRecords,
+    SessionType? TrainedAs);
 
 // One run or hike record, on the session that set it: what kind, the new best and the one it beat (in
 // seconds for a fastest 1K, 5K or 10K, metres for the others)
 public record OnFootRecordResponse(OnFootRecordKind Kind, int Value, int Previous);
+
+// One swim or ride record, on the session that set it: the new longest and the one it beat, in metres
+public record ActivityRecordResponse(ActivityRecordKind Kind, int Value, int Previous);
 
 // A run's or hike's route, for its map. Points are the thinned line, each [latitude, longitude, height
 // in metres, seconds since the start], with height and seconds null when the file had none. Splits are
@@ -172,17 +206,25 @@ public static class SessionEndpoints
         var sessionRoutes = app.MapGroup("/api/sessions").RequireAuthorization();
 
         // Your sessions, newest first, 20 at a time: every kind, or only one with ?type=gym,
-        // ?type=bouldering, ?type=run or ?type=hike. For the next page, pass the last one's startedAt and id as ?before= and
+        // ?type=bouldering, ?type=run, ?type=hike, ?type=activity or ?type=trained, or only one sport with
+        // ?sport=badminton and so on. For the next page, pass the last one's startedAt and id as ?before= and
         // &beforeId=, so sessions that started at the same moment are never skipped. ?before= on its
         // own still works the way it did, so the site keeps working while it moves to beforeId.
         sessionRoutes.MapGet("/", async (
-            ClaimsPrincipal user, AppDbContext db, string? type, DateTimeOffset? before, int? beforeId, int? limit) =>
+            ClaimsPrincipal user, AppDbContext db, string? type, string? sport, DateTimeOffset? before, int? beforeId, int? limit) =>
         {
-            if (!TryReadType(type, out var sessionType))
+            if (!TryReadWord<SessionType>(type, out var sessionType))
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["type"] = ["Use gym, bouldering, run or hike, or leave type out for every session."],
+                    ["type"] = ["Use gym, bouldering, run, hike, activity or trained, or leave type out for every session."],
+                });
+            }
+            if (!TryReadWord<Sport>(sport, out var onlySport))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["sport"] = ["Use badminton, swimming, muayThai, cycling, yoga or other, or leave sport out."],
                 });
             }
 
@@ -190,7 +232,7 @@ public static class SessionEndpoints
             var take = Math.Clamp(limit ?? 20, 1, 50);
             var sessions = await LoadFull(db)
                 .Where(s => s.UserId == userId)
-                .OfKind(sessionType)
+                .OfKind(sessionType, onlySport)
                 .NewestBefore(before?.UtcDateTime, beforeId)
                 .Take(take)
                 .ToListAsync();
@@ -201,6 +243,24 @@ public static class SessionEndpoints
             var recordCounts = await RecordCountsAsync(db, userId, sessions.FirstOrDefault()?.StartedAt);
             var outlines = await RouteOutlines.LoadOwnAsync(db, sessions);
             return Results.Ok(sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id), outlines.GetValueOrDefault(s.Id))).ToList());
+        });
+
+        // The kinds of session you've logged, the most logged first, so History's filter only offers those:
+        // [{ "type": "gym", "sport": null, "count": 42 }, { "type": "activity", "sport": "yoga", "count": 6 }]
+        sessionRoutes.MapGet("/kinds", async (ClaimsPrincipal user, AppDbContext db) =>
+        {
+            var userId = user.GetUserId();
+            var kinds = await db.TrainingSessions
+                .Where(s => s.UserId == userId)
+                .GroupBy(s => new { Type = s.TrainedAs ?? s.Type, s.Sport })
+                .Select(group => new { group.Key.Type, group.Key.Sport, Count = group.Count() })
+                .ToListAsync();
+            return Results.Ok(kinds
+                .OrderByDescending(kind => kind.Count)
+                .ThenBy(kind => kind.Type)
+                .ThenBy(kind => kind.Sport)
+                .Select(kind => new SessionKind(kind.Type, kind.Sport, kind.Count))
+                .ToList());
         });
 
         sessionRoutes.MapGet("/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db) =>
@@ -293,6 +353,7 @@ public static class SessionEndpoints
                 && await db.Workouts.AnyAsync(w => w.Id == workoutId && w.UserId == userId);
 
             var (exercises, climbs) = BuildContent(request, gradeSystem);
+            var activity = ActivityRules.Clean(request);
             var now = DateTime.UtcNow;
             var session = new TrainingSession
             {
@@ -302,8 +363,12 @@ public static class SessionEndpoints
                 WorkoutId = workoutExists ? request.WorkoutId : null,
                 PlaceId = request.Type == SessionType.Bouldering ? request.PlaceId : null,
                 GradeSystem = gradeSystem,
-                DistanceM = TrackerRules.HasDistance(request.Type) ? request.DistanceM : null,
-                ElevationGainM = TrackerRules.HasDistance(request.Type) ? request.ElevationGainM : null,
+                DistanceM = TrackerRules.HasDistance(request.Type) ? request.DistanceM : activity.DistanceM,
+                ElevationGainM = TrackerRules.HasDistance(request.Type) ? request.ElevationGainM : activity.ElevationGainM,
+                Sport = activity.Sport,
+                OwnActivityId = activity.OwnActivityId,
+                Effort = activity.Effort,
+                Details = activity.Details,
                 Title = TrackerRules.CleanName(request.Title),
                 StartedAt = request.StartedAt.UtcDateTime,
                 EndedAt = request.EndedAt?.UtcDateTime,
@@ -318,8 +383,12 @@ public static class SessionEndpoints
             };
             db.TrainingSessions.Add(session);
             // The session with its exercises and sets, or its climbs, in one transaction:
-            // like wrapping several Eloquent creates in DB::transaction()
+            // like wrapping several Eloquent creates in DB::transaction(). If the day had an "I trained
+            // today" for the same thing, this session takes its place in the same transaction.
+            await using var transaction = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
+            await TrainedEndpoints.ReplaceAsync(db, session);
+            await transaction.CommitAsync();
 
             return Results.Created($"/api/sessions/{session.Id}", await LoadResponseAsync(db, userId, session.Id));
         });
@@ -334,6 +403,14 @@ public static class SessionEndpoints
             if (session is null)
             {
                 return Results.NotFound();
+            }
+
+            // "I trained today" has nothing to change: logging the session itself takes its place
+            if (session.Type == SessionType.Trained)
+            {
+                return Results.Problem(
+                    "There's nothing to change here. Log the session itself, and it takes this one's place.",
+                    statusCode: StatusCodes.Status400BadRequest);
             }
 
             // A route's distance and climb were worked out from it, and the route itself can't be changed
@@ -355,7 +432,12 @@ public static class SessionEndpoints
                 request.GradeSystem,
                 request.Climbs,
                 hasRoute ? session.DistanceM : request.DistanceM,
-                hasRoute ? session.ElevationGainM : request.ElevationGainM);
+                hasRoute ? session.ElevationGainM : request.ElevationGainM,
+                Route: null,
+                session.Sport,
+                request.OwnActivityId,
+                request.Effort,
+                request.Details);
             var (errors, gradeSystem) = await ValidateAsync(db, userId, asSaved);
             if (errors.Count > 0)
             {
@@ -363,6 +445,7 @@ public static class SessionEndpoints
             }
 
             var (exercises, climbs) = BuildContent(asSaved, gradeSystem);
+            var activity = ActivityRules.Clean(asSaved);
 
             // Out with the old exercises and sets, or climbs, and in with the new ones, all or nothing:
             // like DB::transaction() around ->exercises()->delete() and ->createMany() in Laravel.
@@ -378,12 +461,17 @@ public static class SessionEndpoints
             session.Note = TrackerRules.CleanNote(request.Note);
             session.PlaceId = session.Type == SessionType.Bouldering ? request.PlaceId : null;
             session.GradeSystem = gradeSystem;
-            session.DistanceM = TrackerRules.HasDistance(session.Type) ? asSaved.DistanceM : null;
-            session.ElevationGainM = TrackerRules.HasDistance(session.Type) ? asSaved.ElevationGainM : null;
+            session.DistanceM = TrackerRules.HasDistance(session.Type) ? asSaved.DistanceM : activity.DistanceM;
+            session.ElevationGainM = TrackerRules.HasDistance(session.Type) ? asSaved.ElevationGainM : activity.ElevationGainM;
+            session.OwnActivityId = activity.OwnActivityId;
+            session.Effort = activity.Effort;
+            session.Details = activity.Details;
             session.UpdatedAt = DateTime.UtcNow;
             session.Exercises.AddRange(exercises);
             session.Climbs.AddRange(climbs);
             await db.SaveChangesAsync();
+            // Moved to a day that only had an "I trained today"? Then it takes its place there too.
+            await TrainedEndpoints.ReplaceAsync(db, session);
             await transaction.CommitAsync();
 
             return Results.Ok(await LoadResponseAsync(db, userId, id));
@@ -466,7 +554,8 @@ public static class SessionEndpoints
     }
 
     // Sessions with everything a list needs: a gym session's exercises (each with its name and
-    // equipment) and sets, a bouldering session's place and climbs. AsSingleQuery fetches it all
+    // equipment) and sets, a bouldering session's place and climbs, and which of your own activities it
+    // was. AsSingleQuery fetches it all
     // in one SQL query with JOINs; EF wants that choice spelled out when a query loads more than
     // one list, and logs a warning otherwise. The dashboard uses it too, for its recent sessions.
     internal static IQueryable<TrainingSession> LoadFull(AppDbContext db) =>
@@ -475,6 +564,7 @@ public static class SessionEndpoints
             .Include(s => s.Exercises).ThenInclude(se => se.Exercise)
             .Include(s => s.Exercises).ThenInclude(se => se.Sets)
             .Include(s => s.Place)
+            .Include(s => s.OwnActivity)
             .Include(s => s.Climbs)
             .AsSingleQuery();
 
@@ -498,7 +588,12 @@ public static class SessionEndpoints
         recordCount,
         s.DistanceM,
         s.ElevationGainM,
-        routeOutline);
+        routeOutline,
+        s.Sport,
+        OwnActivityResponse.From(s.OwnActivity),
+        s.Effort,
+        s.Details,
+        s.TrainedAs);
 
     // How many records each of your sessions set, by session id, among your sessions that started up to
     // `upTo` (nothing when there's no session to count). Records aren't stored, so they're worked out the
@@ -515,6 +610,7 @@ public static class SessionEndpoints
             db, db.TrainingSessions.Where(s => s.UserId == userId && s.StartedAt <= last));
         return DashboardEndpoints.Records(history.Sessions, history.Sets, history.Sends)
             .Concat(DashboardEndpoints.OnFootRecords(history.Sessions))
+            .Concat(DashboardEndpoints.ActivityRecords(history.Sessions))
             .GroupBy(record => record.SessionId)
             .ToDictionary(group => group.Key, group => group.Count());
     }
@@ -560,27 +656,28 @@ public static class SessionEndpoints
         return (exercises, climbs);
     }
 
-    // ?type= as a session type: gym or bouldering, in any letter case. Left out (or blank) means every
-    // type, so type is null. Anything else is false, for a 400. Only the names count: Enum.TryParse
-    // alone would also take "1" or "gym,bouldering".
-    private static bool TryReadType(string? text, out SessionType? type)
+    // A filter's word as one of an enum's names, in any letter case: ?type=gym as a session type,
+    // ?sport=yoga as a sport. Left out (or blank) means every one, so value is null. Anything else is
+    // false, for a 400. Only the names count: Enum.TryParse alone would also take "1" or "gym,bouldering".
+    // <T> works for any enum, like a generic function in TypeScript.
+    private static bool TryReadWord<T>(string? text, out T? value) where T : struct, Enum
     {
-        type = null;
+        value = null;
         if (string.IsNullOrWhiteSpace(text))
         {
             return true;
         }
         var wanted = text.Trim();
-        type = Enum.GetValues<SessionType>()
-            .Where(value => string.Equals(value.ToString(), wanted, StringComparison.OrdinalIgnoreCase))
-            .Select(value => (SessionType?)value)
+        value = Enum.GetValues<T>()
+            .Where(name => string.Equals(name.ToString(), wanted, StringComparison.OrdinalIgnoreCase))
+            .Select(name => (T?)name)
             .FirstOrDefault();
-        return type is not null;
+        return value is not null;
     }
 
     // One session, ready to send: its exercises and sets or its climbs, its totals, its records
     // and its comments
-    private static async Task<SessionResponse?> LoadResponseAsync(AppDbContext db, string userId, int id)
+    internal static async Task<SessionResponse?> LoadResponseAsync(AppDbContext db, string userId, int id)
     {
         var session = await LoadFull(db).FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
         if (session is null)
@@ -603,6 +700,7 @@ public static class SessionEndpoints
         var kudos = await KudosEndpoints.GiversAsync(db, [session.Id]);
         var hasRoute = await db.SessionRoutes.AnyAsync(r => r.SessionId == session.Id);
         var onFootRecords = await OnFootRecordsAsync(db, userId, session);
+        var activityRecords = await ActivityRecordsAsync(db, userId, session);
 
         return new SessionResponse(
             session.Id,
@@ -630,7 +728,13 @@ public static class SessionEndpoints
             session.DistanceM,
             session.ElevationGainM,
             hasRoute,
-            onFootRecords);
+            onFootRecords,
+            session.Sport,
+            OwnActivityResponse.From(session.OwnActivity),
+            session.Effort,
+            session.Details,
+            activityRecords,
+            session.TrainedAs);
     }
 
     // The run and hike records a session set, against your runs and hikes up to it. Nothing to look up
@@ -652,6 +756,23 @@ public static class SessionEndpoints
     }
 
     internal static OnFootRecordResponse ToOnFootResponse(OnFootRecord record) => new(record.Kind, record.Value, record.Previous);
+
+    // The records a swim or ride set, against your earlier ones, the same way
+    private static async Task<List<ActivityRecordResponse>> ActivityRecordsAsync(AppDbContext db, string userId, TrainingSession session)
+    {
+        if (!ActivityRules.HasRecords(session.Sport))
+        {
+            return [];
+        }
+        var rows = await DashboardEndpoints.LoadSessionRowsAsync(db.TrainingSessions.Where(s =>
+            s.UserId == userId && s.Sport == session.Sport && s.StartedAt <= session.StartedAt));
+        return DashboardEndpoints.ActivityRecords(rows)
+            .Where(r => r.SessionId == session.Id)
+            .Select(ToActivityRecordResponse)
+            .ToList();
+    }
+
+    internal static ActivityRecordResponse ToActivityRecordResponse(ActivityRecord record) => new(record.Kind, record.Value, record.Previous);
 
     // A route as its map needs it: the saved whole numbers back to degrees, metres and seconds, and the
     // splits with their distances. Every split is 1000 m except the last, which is whatever is left of
@@ -829,9 +950,9 @@ public static class SessionEndpoints
             Fail("startedAt", "Check the start time.");
         }
         // No end time is fine for the gym and bouldering: a session added afterwards may not have one.
-        // A run or hike always has one (see ValidateDistance). A long hike can take all day, so it
-        // gets 24 hours.
-        var longest = TrackerRules.HasDistance(request.Type) ? 24 : 12;
+        // A run, a hike or an activity always has one (see ValidateDistance and ActivityRules). A long
+        // hike or ride can take all day, so those get 24 hours.
+        var longest = TrackerRules.HasDistance(request.Type) || request.Type == SessionType.Activity ? 24 : 12;
         if (request.EndedAt is DateTimeOffset endedAt)
         {
             var ended = endedAt.UtcDateTime;
@@ -844,6 +965,21 @@ public static class SessionEndpoints
         if (request.Note?.Length > 1000)
         {
             Fail("note", "Keep the note to 1,000 characters.");
+        }
+
+        if (request.Type == SessionType.Trained)
+        {
+            Fail("type", "Save this one with the I trained today button.");
+            return (errors, null);
+        }
+        if (request.Type == SessionType.Activity)
+        {
+            await ActivityRules.ValidateAsync(db, userId, request, Fail);
+            return (errors, null);
+        }
+        if (request.Sport is not null || request.OwnActivityId is not null || request.Effort is not null || request.Details is not null)
+        {
+            Fail("type", "Only an activity has a sport, an effort and details.");
         }
 
         if (TrackerRules.HasDistance(request.Type))

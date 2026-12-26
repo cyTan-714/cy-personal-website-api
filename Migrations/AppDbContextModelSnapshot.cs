@@ -1024,6 +1024,50 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("member_photos", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.OwnActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("icon");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_own_activities");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_own_activities_user_id_name");
+
+                    b.ToTable("own_activities", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Ping", b =>
                 {
                     b.Property<int>("Id")
@@ -1618,6 +1662,10 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("welcome_dismissed_at");
 
+                    b.Property<DateOnly?>("WhatsNewSeenOn")
+                        .HasColumnType("date")
+                        .HasColumnName("whats_new_seen_on");
+
                     b.HasKey("UserId")
                         .HasName("pk_tracker_settings");
 
@@ -1641,9 +1689,18 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("details");
+
                     b.Property<int?>("DistanceM")
                         .HasColumnType("integer")
                         .HasColumnName("distance_m");
+
+                    b.Property<string>("Effort")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("effort");
 
                     b.Property<int?>("ElevationGainM")
                         .HasColumnType("integer")
@@ -1663,9 +1720,18 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("note");
 
+                    b.Property<int?>("OwnActivityId")
+                        .HasColumnType("integer")
+                        .HasColumnName("own_activity_id");
+
                     b.Property<int?>("PlaceId")
                         .HasColumnType("integer")
                         .HasColumnName("place_id");
+
+                    b.Property<string>("Sport")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("sport");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1676,6 +1742,11 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("title");
+
+                    b.Property<string>("TrainedAs")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("trained_as");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -1704,6 +1775,9 @@ namespace CyPersonalWebsite.Api.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_training_sessions");
+
+                    b.HasIndex("OwnActivityId")
+                        .HasDatabaseName("ix_training_sessions_own_activity_id");
 
                     b.HasIndex("PlaceId")
                         .HasDatabaseName("ix_training_sessions_place_id");
@@ -2137,6 +2211,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasConstraintName("fk_member_photos_asp_net_users_user_id");
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.OwnActivity", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_own_activities_asp_net_users_user_id");
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Place", b =>
                 {
                     b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
@@ -2288,6 +2372,12 @@ namespace CyPersonalWebsite.Api.Migrations
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.TrainingSession", b =>
                 {
+                    b.HasOne("CyPersonalWebsite.Api.Data.OwnActivity", "OwnActivity")
+                        .WithMany()
+                        .HasForeignKey("OwnActivityId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_training_sessions_own_activities_own_activity_id");
+
                     b.HasOne("CyPersonalWebsite.Api.Data.Place", "Place")
                         .WithMany()
                         .HasForeignKey("PlaceId")
@@ -2306,6 +2396,8 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasForeignKey("WorkoutId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_training_sessions_workouts_workout_id");
+
+                    b.Navigation("OwnActivity");
 
                     b.Navigation("Place");
                 });

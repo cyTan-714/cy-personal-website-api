@@ -8,7 +8,8 @@ public static class TrackerRules
 {
     public const string StepMessage = "Use a step from 0.25 to 50 kg, with up to 2 decimal places.";
 
-    // Runs and hikes are the sessions with a distance (and no sets or problems)
+    // Runs and hikes: the sessions that always have a distance, and can have a route. A swim or a ride has
+    // one too when you give it, but follows its own rules (ActivityRules.cs).
     public static bool HasDistance(SessionType type) => type is SessionType.Run or SessionType.Hike;
 
     // A set's volume: weight × reps. A dumbbell weight is for one dumbbell, so it counts twice,
