@@ -135,6 +135,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<TrainingSession>(sessions =>
         {
             sessions.Property(s => s.Type).HasConversion<string>().HasMaxLength(20);
+            sessions.Property(s => s.TrainedAs).HasConversion<string>().HasMaxLength(20);
             sessions.Property(s => s.Visibility).HasConversion<string>().HasMaxLength(20);
             sessions.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             // Deleting a workout keeps its sessions; they just lose the link (->nullOnDelete())

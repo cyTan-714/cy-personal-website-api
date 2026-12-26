@@ -54,7 +54,8 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // author's privacy zones and hidden ends cut out, in pieces of [latitude, longitude], thinned to about
 // 120 points (see RouteOutlines.cs). Null when there's no route, nothing is left to show, or the page
 // doesn't load outlines (a place's page, which has no runs).
-// An activity's Sport and OwnActivity (its name and icon) say what kind it is, so a summary has them too.
+// An activity's Sport and OwnActivity (its name and icon) say what kind it is, so a summary has them too,
+// and so does TrainedAs, what an "I trained today" says it was.
 // Its Effort, Details and ActivityRecords only come with a session shown in full.
 public record PublicSession(
     int Id,
@@ -86,7 +87,8 @@ public record PublicSession(
     OwnActivityResponse? OwnActivity,
     Effort? Effort,
     ActivityDetails? Details,
-    List<ActivityRecordResponse> ActivityRecords);
+    List<ActivityRecordResponse> ActivityRecords,
+    SessionType? TrainedAs);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -339,6 +341,7 @@ public static class PublicTrackerEndpoints
             Details: inFull ? totals.Details : null,
             ActivityRecords: inFull
                 ? records.OfType<ActivityRecord>().Select(SessionEndpoints.ToActivityRecordResponse).ToList()
-                : []);
+                : [],
+            totals.TrainedAs);
     }
 }

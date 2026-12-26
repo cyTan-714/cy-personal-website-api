@@ -160,7 +160,7 @@ public static class DashboardEndpoints
     // route, empty when the route has no times. Sport is an activity's.
     public sealed record SessionRow(
         int Id, DateTime StartedAt, DateTime? EndedAt, SessionType Type, int? DistanceM, int? ElevationGainM, int[]? Efforts = null,
-        Sport? Sport = null);
+        Sport? Sport = null, SessionType? TrainedAs = null);
 
     public sealed record SetRow(
         int SessionId,
@@ -307,7 +307,8 @@ public static class DashboardEndpoints
                 s.DistanceM,
                 s.ElevationGainM,
                 s.Route != null ? s.Route.BestEffortSeconds : null,
-                s.Sport))
+                s.Sport,
+                s.TrainedAs))
             .ToListAsync();
 
     private static WeekSummary ThisWeek(List<SessionRow> sessions, List<SetRow> sets, List<SendRow> sends, DateOnly today, int target)

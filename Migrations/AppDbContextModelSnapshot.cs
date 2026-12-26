@@ -1743,6 +1743,11 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("title");
 
+                    b.Property<string>("TrainedAs")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("trained_as");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)

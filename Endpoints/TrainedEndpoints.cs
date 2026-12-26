@@ -5,15 +5,25 @@ using Microsoft.EntityFrameworkCore;
 namespace CyPersonalWebsite.Api.Endpoints;
 
 // What the "I trained today" button sends. Date is the Malaysian day, for a day you forgot; left out,
-// it's today. ClientId works as for any session: sent twice, it's saved once.
-public record TrainedRequest(Guid ClientId, DateOnly? Date = null);
+// it's today. ClientId works as for any session: sent twice, it's saved once. Activity is what you did;
+// left out, it only says that you trained.
+public record TrainedRequest(Guid ClientId, DateOnly? Date = null, TrainedActivity? Activity = null);
 
-// "I trained today": one tap says you exercised that day, with nothing else about it. It's a session of
-// type Trained with no end time, so it counts towards the weekly target, the streak and the activity
-// grid like any other, and has nothing that could set a record. Only you see it unless you change that.
+// What you did: { "type": "gym" }, { "type": "activity", "sport": "badminton" }, or one of your own,
+// { "type": "activity", "sport": "other", "ownActivityId": 3 }
+public record TrainedActivity(SessionType? Type, Sport? Sport = null, int? OwnActivityId = null);
+
+// "I trained today": says you exercised that day and what you did, with nothing else about it. It's a
+// session of type Trained with no end time, so it counts towards the weekly target, the streak and the
+// activity grid like any other, and has nothing that could set a record. Only you see it unless you
+// change that.
 //
-// The weekly target counts sessions, not days, so two rules keep it right: a day gets one only while it
-// has no session at all, and logging a real session on that day takes its place (ReplaceAsync).
+// The weekly target counts sessions, so the same training must not count twice. Two rules keep it right:
+// - You can't add one for something the day already has, such as Badminton on a day with a badminton
+//   session. Badminton and then the gym are two sessions, as when you log them in full. One that doesn't
+//   say what you did needs a day with nothing on it.
+// - A later session for the same thing takes its place (ReplaceAsync), and any session takes the place of
+//   one that doesn't say.
 // Undo is DELETE /api/sessions/{id}.
 public static class TrainedEndpoints
 {
@@ -36,6 +46,11 @@ public static class TrainedEndpoints
             {
                 errors["date"] = ["Pick a day from 2020 up to today."];
             }
+            var activity = request.Activity;
+            if (activity is not null && !await IsValidAsync(db, userId, activity))
+            {
+                errors["activity"] = ["Choose the activity."];
+            }
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
@@ -57,18 +72,6 @@ public static class TrainedEndpoints
                 return Results.Ok(await SessionEndpoints.LoadResponseAsync(db, userId, existingId));
             }
 
-            var taken = await OnDay(db.TrainingSessions, userId, day)
-                .OrderBy(s => s.Id)
-                .Select(s => (int?)s.Id)
-                .FirstOrDefaultAsync();
-            if (taken is int sessionId)
-            {
-                return Results.Problem(
-                    "That day already has a session.",
-                    statusCode: StatusCodes.Status409Conflict,
-                    extensions: new Dictionary<string, object?> { ["sessionId"] = sessionId });
-            }
-
             var now = DateTime.UtcNow;
             var session = new TrainingSession
             {
@@ -76,14 +79,29 @@ public static class TrainedEndpoints
                 ClientId = request.ClientId,
                 Type = SessionType.Trained,
                 Title = Title,
+                TrainedAs = activity?.Type,
+                Sport = activity?.Type == SessionType.Activity ? activity.Sport : null,
+                OwnActivityId = activity?.Type == SessionType.Activity && activity.Sport == Sport.Other ? activity.OwnActivityId : null,
                 // Now for today; noon for another day, as nobody said when
                 StartedAt = day == today ? now : MalaysiaTime.StartOf(day).AddHours(12),
                 Visibility = Visibility.Private,
                 CreatedAt = now,
                 UpdatedAt = now,
             };
+
+            var sameDay = await OnDay(db.TrainingSessions, userId, day).AsNoTracking().OrderBy(s => s.Id).ToListAsync();
+            var taken = session.TrainedAs is null ? sameDay.FirstOrDefault() : sameDay.Find(s => IsSame(s, session));
+            if (taken is not null)
+            {
+                return Results.Problem(
+                    "That day already has a session.",
+                    statusCode: StatusCodes.Status409Conflict,
+                    extensions: new Dictionary<string, object?> { ["sessionId"] = taken.Id });
+            }
+
             db.TrainingSessions.Add(session);
             await db.SaveChangesAsync();
+            await ReplaceAsync(db, session);
             await transaction.CommitAsync();
 
             return Results.Created($"/api/sessions/{session.Id}", await SessionEndpoints.LoadResponseAsync(db, userId, session.Id));
@@ -92,23 +110,41 @@ public static class TrainedEndpoints
         return app;
     }
 
-    // Takes away the day's "I trained today" once a real session is saved on it, so the day counts once.
-    // Any comments you wrote on it move to the session. Call it in the transaction that saves the session.
+    // Takes away the day's "I trained today" once a session for the same thing is saved on it, or one that
+    // doesn't say what it was, so the training counts once. Any comments you wrote on it move to the
+    // session. Call it in the transaction that saves the session.
     internal static async Task ReplaceAsync(AppDbContext db, TrainingSession session)
     {
-        var trainedId = await OnDay(db.TrainingSessions, session.UserId, MalaysiaTime.DateOf(session.StartedAt))
-            .Where(s => s.Type == SessionType.Trained)
-            .Select(s => (int?)s.Id)
-            .FirstOrDefaultAsync();
-        if (trainedId is null)
+        var trained = await OnDay(db.TrainingSessions, session.UserId, MalaysiaTime.DateOf(session.StartedAt))
+            .AsNoTracking()
+            .Where(s => s.Type == SessionType.Trained && s.Id != session.Id)
+            .ToListAsync();
+        var replaced = trained.Where(s => s.TrainedAs is null || IsSame(s, session)).Select(s => s.Id).ToList();
+        if (replaced.Count == 0)
         {
             return;
         }
         await db.SessionComments
-            .Where(c => c.SessionId == trainedId)
+            .Where(c => replaced.Contains(c.SessionId))
             .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.SessionId, session.Id));
-        await db.TrainingSessions.Where(s => s.Id == trainedId).ExecuteDeleteAsync();
+        await db.TrainingSessions.Where(s => replaced.Contains(s.Id)).ExecuteDeleteAsync();
     }
+
+    // Whether two sessions are the same thing: both gym, both badminton, or the same one of your own
+    // activities, whether they were logged in full or not
+    private static bool IsSame(TrainingSession a, TrainingSession b) =>
+        (a.TrainedAs ?? a.Type) == (b.TrainedAs ?? b.Type) && a.Sport == b.Sport && a.OwnActivityId == b.OwnActivityId;
+
+    // A kind of session, with its sport when it's another sport, and with which one when it's your own
+    private static async Task<bool> IsValidAsync(AppDbContext db, string userId, TrainedActivity activity) => activity switch
+    {
+        { Type: null or SessionType.Trained } => false,
+        { Type: SessionType.Activity, Sport: null } => false,
+        // One you took off your list still works, as when saving a session (ActivityRules)
+        { Type: SessionType.Activity, Sport: Sport.Other } =>
+            await db.OwnActivities.AnyAsync(a => a.Id == activity.OwnActivityId && a.UserId == userId),
+        _ => true,
+    };
 
     // One member's sessions that started on a Malaysian day
     private static IQueryable<TrainingSession> OnDay(IQueryable<TrainingSession> sessions, string userId, DateOnly day)

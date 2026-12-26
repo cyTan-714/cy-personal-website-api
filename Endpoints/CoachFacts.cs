@@ -72,13 +72,18 @@ public static class CoachFactsBuilder
             RecordLines(sessions, sets, sends, InWeek));
     }
 
-    // "gym", "run", "badminton": what kind of session it was, in a word the model understands
-    private static string KindName(DashboardEndpoints.SessionRow session) => (session.Type, session.Sport) switch
+    // "gym", "run", "badminton": what kind of session it was, in a word the model understands. An "I trained
+    // today" has the same word with WithoutDetails after it ("gymWithoutDetails"), so the note doesn't look
+    // for sets or a distance it never had. Your own activities stay "otherActivity": their names are yours.
+    private static string KindName(DashboardEndpoints.SessionRow session) => session.Type == SessionType.Trained
+        ? (session.TrainedAs is SessionType kind ? KindName(kind, session.Sport) : "trained") + "WithoutDetails"
+        : KindName(session.Type, session.Sport);
+
+    private static string KindName(SessionType type, Sport? sport) => (type, sport) switch
     {
-        (SessionType.Trained, _) => "trainedWithoutDetails",
         (SessionType.Activity, null or Sport.Other) => "otherActivity",
-        (SessionType.Activity, Sport sport) => Camel(sport.ToString()),
-        _ => Camel(session.Type.ToString()),
+        (SessionType.Activity, Sport named) => Camel(named.ToString()),
+        _ => Camel(type.ToString()),
     };
 
     private static async Task<CoachGymFacts?> GymAsync(

@@ -8,9 +8,11 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // Nothing runs until the query is used (ToListAsync), so the whole chain becomes one SQL query.
 public static class SessionQueries
 {
-    // Only sessions of this type, such as gym or bouldering, and of this sport. Null keeps every one.
+    // Only sessions of this type, such as gym or bouldering, and of this sport. Null keeps every one. An
+    // "I trained today" goes with what it says it was, so gym finds those too, and trained only finds the
+    // ones that don't say.
     internal static IQueryable<TrainingSession> OfKind(this IQueryable<TrainingSession> sessions, SessionType? type, Sport? sport = null) =>
-        sessions.Where(s => (type == null || s.Type == type) && (sport == null || s.Sport == sport));
+        sessions.Where(s => (type == null || (s.TrainedAs ?? s.Type) == type) && (sport == null || s.Sport == sport));
 
     // Sessions newest first, from just before the cursor when there is one: the session with this start
     // time (before) and id (beforeId). Like Laravel's cursorPaginate(), it pages by the columns the list

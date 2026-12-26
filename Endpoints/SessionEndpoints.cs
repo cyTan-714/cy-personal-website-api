@@ -70,7 +70,8 @@ public record EditSessionRequest(
     ActivityDetails? Details = null);
 
 // A kind of session you've logged and how many of it, for History's filter: one for each type, and for
-// activities one for each sport (your own activities together, as "other")
+// activities one for each sport (your own activities together, as "other"). An "I trained today" counts as
+// what it says it was; "trained" is only the ones that don't say.
 public record SessionKind(SessionType Type, Sport? Sport, int Count);
 
 public record VisibilityRequest(Visibility Visibility);
@@ -92,7 +93,8 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // 60 points for the small picture in your lists (null without a route, and on other people's pages,
 // which send PublicSession.RouteOutline, cut by your privacy zones, instead).
 // Sport, OwnActivity (its name and icon, when Sport is "other"), Effort and Details are an activity's, and
-// null for the others. A swim or ride with a distance has its DistanceM, like a run.
+// null for the others. A swim or ride with a distance has its DistanceM, like a run. TrainedAs is what an
+// "I trained today" says it was (null when it doesn't); for "activity", Sport and OwnActivity say which.
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -116,7 +118,8 @@ public record SessionListItem(
     Sport? Sport = null,
     OwnActivityResponse? OwnActivity = null,
     Effort? Effort = null,
-    ActivityDetails? Details = null);
+    ActivityDetails? Details = null,
+    SessionType? TrainedAs = null);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
@@ -126,7 +129,8 @@ public record SessionListItem(
 // run's or hike's, and null for the others. HasRoute says a run or hike has a route to show on a map
 // (GET /api/sessions/{id}/route). OnFootRecords are the run and hike records it set, compared with the
 // sessions before it (see DashboardEndpoints.OnFootRecords), and empty for the others. Sport to Details
-// are an activity's, as in SessionListItem, and ActivityRecords are the records a swim or ride set.
+// are an activity's and TrainedAs an "I trained today"'s, as in SessionListItem, and ActivityRecords are the
+// records a swim or ride set.
 public record SessionResponse(
     int Id,
     Guid ClientId,
@@ -158,7 +162,8 @@ public record SessionResponse(
     OwnActivityResponse? OwnActivity,
     Effort? Effort,
     ActivityDetails? Details,
-    List<ActivityRecordResponse> ActivityRecords);
+    List<ActivityRecordResponse> ActivityRecords,
+    SessionType? TrainedAs);
 
 // One run or hike record, on the session that set it: what kind, the new best and the one it beat (in
 // seconds for a fastest 1K, 5K or 10K, metres for the others)
@@ -247,7 +252,7 @@ public static class SessionEndpoints
             var userId = user.GetUserId();
             var kinds = await db.TrainingSessions
                 .Where(s => s.UserId == userId)
-                .GroupBy(s => new { s.Type, s.Sport })
+                .GroupBy(s => new { Type = s.TrainedAs ?? s.Type, s.Sport })
                 .Select(group => new { group.Key.Type, group.Key.Sport, Count = group.Count() })
                 .ToListAsync();
             return Results.Ok(kinds
@@ -378,8 +383,8 @@ public static class SessionEndpoints
             };
             db.TrainingSessions.Add(session);
             // The session with its exercises and sets, or its climbs, in one transaction:
-            // like wrapping several Eloquent creates in DB::transaction(). If the day had only an
-            // "I trained today", this session takes its place in the same transaction.
+            // like wrapping several Eloquent creates in DB::transaction(). If the day had an "I trained
+            // today" for the same thing, this session takes its place in the same transaction.
             await using var transaction = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
             await TrainedEndpoints.ReplaceAsync(db, session);
@@ -587,7 +592,8 @@ public static class SessionEndpoints
         s.Sport,
         OwnActivityResponse.From(s.OwnActivity),
         s.Effort,
-        s.Details);
+        s.Details,
+        s.TrainedAs);
 
     // How many records each of your sessions set, by session id, among your sessions that started up to
     // `upTo` (nothing when there's no session to count). Records aren't stored, so they're worked out the
@@ -727,7 +733,8 @@ public static class SessionEndpoints
             OwnActivityResponse.From(session.OwnActivity),
             session.Effort,
             session.Details,
-            activityRecords);
+            activityRecords,
+            session.TrainedAs);
     }
 
     // The run and hike records a session set, against your runs and hikes up to it. Nothing to look up

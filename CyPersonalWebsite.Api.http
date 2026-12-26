@@ -1985,3 +1985,47 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/whats-new/seen
 Content-Type: application/json
 
 { "date": "2026-12-28" }
+
+###
+
+### Part 132: what you did, on "I trained today" (sign in first)
+
+# 1. Badminton, with no details: 201 with "type": "trained", "trainedAs": "activity", "sport": "badminton".
+#    Send it again: 409 with "code": "trainedDayTaken". Pick another date if that day has a badminton session.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/trained
+Content-Type: application/json
+
+{ "clientId": "{{$guid}}", "date": "2026-12-12", "activity": { "type": "activity", "sport": "badminton" } }
+
+###
+
+# 2. The gym on the same day is another session, so it's 201 too
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/trained
+Content-Type: application/json
+
+{ "clientId": "{{$guid}}", "date": "2026-12-12", "activity": { "type": "gym" } }
+
+###
+
+# 3. An activity without its sport: 400, with "activityMissing" under "codes"
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/trained
+Content-Type: application/json
+
+{ "clientId": "{{$guid}}", "date": "2026-12-12", "activity": { "type": "activity" } }
+
+###
+
+# 4. The badminton filter finds the one from 1
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?sport=badminton
+
+###
+
+# 5. The full badminton session takes the place of the one from 1, and the gym one stays: send 4 again
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions
+Content-Type: application/json
+
+{
+  "clientId": "{{$guid}}", "type": "activity", "sport": "badminton", "title": "Saturday doubles",
+  "startedAt": "2026-12-12T11:30:00Z", "endedAt": "2026-12-12T13:00:00Z", "visibility": "private",
+  "details": { "format": "doubles", "games": [{ "you": 21, "them": 17 }] }
+}
