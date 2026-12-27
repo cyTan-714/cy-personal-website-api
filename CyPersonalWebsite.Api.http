@@ -2029,3 +2029,28 @@ Content-Type: application/json
   "startedAt": "2026-12-12T11:30:00Z", "endedAt": "2026-12-12T13:00:00Z", "visibility": "private",
   "details": { "format": "doubles", "games": [{ "you": 21, "them": 17 }] }
 }
+
+###
+
+### Part 134: the island on Home (sign in first)
+
+# 1. The answer now ends with "island": weeksTrained, the five places (sessions, size, nextAt), the hidden
+#    places you've found, how many are left (toFind), and "unseen", what Pip still has to show you.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard
+
+###
+
+# 2. Pip has shown you two of them: 204. Pick two from your own "unseen", then send 1 again: they're gone
+#    from "unseen", and the places and "found" stay the same.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/island/seen
+Content-Type: application/json
+
+{ "unlocks": ["gymMedium", "waterfall"] }
+
+###
+
+# 3. A word the island doesn't have: 400
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/island/seen
+Content-Type: application/json
+
+{ "unlocks": ["castle"] }

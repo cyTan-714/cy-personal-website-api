@@ -12,7 +12,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // SetUp: whether you've saved the first-time setup, which ticks its step on that card. Both come
 // last, so a site from before them just doesn't read them.
 // ActivityRecords: your latest swim and ride records. WhatsNewSeenOn: the date of the newest "What's new"
-// you've seen, null for none; the site shows its pop-up when it has a later one.
+// you've seen, null for none; the site shows its pop-up when it has a later one. Island: your island
+// (IslandEndpoints.cs), which only a site from Part 135 on reads.
 public record DashboardResponse(
     DateOnly Today,
     WeekSummary ThisWeek,
@@ -26,7 +27,8 @@ public record DashboardResponse(
     bool SetUp,
     List<OnFootRecord> OnFootRecords,
     List<ActivityRecord> ActivityRecords,
-    DateOnly? WhatsNewSeenOn);
+    DateOnly? WhatsNewSeenOn,
+    IslandResponse Island);
 
 // What the site sends when you close "What's new": the date of the newest one it showed
 public record WhatsNewSeenRequest(DateOnly Date);
@@ -223,7 +225,8 @@ public static class DashboardEndpoints
                 settings.SetUpAt is not null,
                 onFootRecords.Take(RecordCount).ToList(),
                 activityRecords.Take(RecordCount).ToList(),
-                settings.WhatsNewSeenOn));
+                settings.WhatsNewSeenOn,
+                await IslandEndpoints.LoadAsync(db, userId, sessions)));
         }).RequireAuthorization();
 
         // Remembers the newest "What's new" you've seen, on every device: { "date": "2026-12-28" }. It only

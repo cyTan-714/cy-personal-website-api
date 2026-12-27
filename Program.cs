@@ -321,6 +321,7 @@ app.MapSettingsEndpoints();
 app.MapPrivacyZoneEndpoints();
 app.MapWeightEndpoints();
 app.MapDashboardEndpoints();
+app.MapIslandEndpoints();
 // Bouldering places, their reviews and the grade systems. Anyone can read these;
 // adding a place or writing a review needs you signed in.
 app.MapPlaceEndpoints();
