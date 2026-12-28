@@ -43,6 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MemberPhoto> MemberPhotos => Set<MemberPhoto>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<CoachNote> CoachNotes => Set<CoachNote>();
+    public DbSet<IslandUnlock> IslandUnlocks => Set<IslandUnlock>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -226,6 +227,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             notes.HasIndex(n => new { n.UserId, n.WeekStart }).IsUnique();
             notes.HasIndex(n => n.CreatedAt);
             notes.HasOne<AppUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // What has opened on each member's island (Data/IslandUnlock.cs), going with the account
+        builder.Entity<IslandUnlock>(unlocks =>
+        {
+            // The primary key is the pair, so nothing opens twice
+            unlocks.HasKey(u => new { u.UserId, u.Unlock });
+            unlocks.Property(u => u.Unlock).HasConversion<string>().HasMaxLength(30);
+            unlocks.HasOne<AppUser>().WithMany().HasForeignKey(u => u.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Phones that get a member's notifications (Data/PushDevice.cs). An address belongs to one

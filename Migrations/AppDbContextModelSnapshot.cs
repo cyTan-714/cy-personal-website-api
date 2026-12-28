@@ -987,6 +987,31 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("exercise_steps", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandUnlock", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Unlock")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("unlock");
+
+                    b.Property<DateTime?>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<DateTime>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("unlocked_at");
+
+                    b.HasKey("UserId", "Unlock")
+                        .HasName("pk_island_unlocks");
+
+                    b.ToTable("island_unlocks", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.MemberPhoto", b =>
                 {
                     b.Property<string>("Id")
@@ -2199,6 +2224,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_exercise_steps_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandUnlock", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_island_unlocks_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.MemberPhoto", b =>
