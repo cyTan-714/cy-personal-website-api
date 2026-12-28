@@ -4,7 +4,7 @@ namespace CyPersonalWebsite.Api.Endpoints;
 
 // Query scopes for the endpoints that list sessions. Like a Laravel model's scopes (scopeOfKind,
 // scopeNewestBefore), each one adds to the query and hands it back, so they chain:
-// db.TrainingSessions.Where(s => s.UserId == userId).OfKind(type).NewestBefore(before, beforeId)
+// db.TrainingSessions.Where(s => s.UserId == userId).OfKind(type).Matching(search).NewestBefore(before, beforeId)
 // Nothing runs until the query is used (ToListAsync), so the whole chain becomes one SQL query.
 public static class SessionQueries
 {
@@ -13,6 +13,10 @@ public static class SessionQueries
     // ones that don't say.
     internal static IQueryable<TrainingSession> OfKind(this IQueryable<TrainingSession> sessions, SessionType? type, Sport? sport = null) =>
         sessions.Where(s => (type == null || (s.TrainedAs ?? s.Type) == type) && (sport == null || s.Sport == sport));
+
+    // Only sessions the search finds. Null keeps every one.
+    internal static IQueryable<TrainingSession> Matching(this IQueryable<TrainingSession> sessions, SessionSearch? search) =>
+        search is null ? sessions : search.Filter(sessions);
 
     // Sessions newest first, from just before the cursor when there is one: the session with this start
     // time (before) and id (beforeId). Like Laravel's cursorPaginate(), it pages by the columns the list

@@ -2054,3 +2054,36 @@ POST {{CyPersonalWebsite.Api_HostAddress}}/api/dashboard/island/seen
 Content-Type: application/json
 
 { "unlocks": ["castle"] }
+
+###
+
+### Part 144: searching your sessions (sign in first)
+
+# 1. Your sessions with "bench" in them, newest first. Each has "match" at the end: why it was found, such as
+#    { "kind": "exercise", "text": "Bench press", "weightKg": 82.5, "reps": 5 }, or null when its title says so.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?q=bench
+
+###
+
+# 2. Every word has to be somewhere in the session: this one needs both. Try a place, or a word from a note.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?q=push%20bench
+
+###
+
+# 3. How many sessions each month has, newest first: [{ "month": "2026-12", "count": 11 }]
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/months
+
+###
+
+# 4. The same for the search, so the counts add up to how many sessions it found
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/months?q=bench
+
+###
+
+# 5. Jump to November: everything before the first moment of December in Malaysia (16:00 UTC the day before)
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?before=2026-11-30T16:00:00Z
+
+###
+
+# 6. Without a search, the list is the same as before, with "match": null
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?limit=3
