@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using CyPersonalWebsite.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +96,8 @@ public record PlaceSummary(int Id, string Slug, string Name, string? Branch);
 // Sport, OwnActivity (its name and icon, when Sport is "other"), Effort and Details are an activity's, and
 // null for the others. A swim or ride with a distance has its DistanceM, like a run. TrainedAs is what an
 // "I trained today" says it was (null when it doesn't); for "activity", Sport and OwnActivity say which.
+// Match is only there when you searched (see SessionSearch.cs): why this session was found, or null when
+// its title already says so.
 public record SessionListItem(
     int Id,
     SessionType Type,
@@ -119,7 +122,8 @@ public record SessionListItem(
     OwnActivityResponse? OwnActivity = null,
     Effort? Effort = null,
     ActivityDetails? Details = null,
-    SessionType? TrainedAs = null);
+    SessionType? TrainedAs = null,
+    SessionMatch? Match = null);
 
 // A session with everything in it. Records lists the exercises where you beat your best set
 // from earlier sessions, and IsRecord marks the set that did it. For bouldering, ClimbRecord is
@@ -209,23 +213,17 @@ public static class SessionEndpoints
         // ?type=bouldering, ?type=run, ?type=hike, ?type=activity or ?type=trained, or only one sport with
         // ?sport=badminton and so on. For the next page, pass the last one's startedAt and id as ?before= and
         // &beforeId=, so sessions that started at the same moment are never skipped. ?before= on its
-        // own still works the way it did, so the site keeps working while it moves to beforeId.
+        // own still works the way it did, so the site keeps working while it moves to beforeId. ?before= with
+        // the first moment of January also jumps to December.
+        // ?q=bench only gives the sessions with that word (see SessionSearch.cs), each with why it matched.
         sessionRoutes.MapGet("/", async (
-            ClaimsPrincipal user, AppDbContext db, string? type, string? sport, DateTimeOffset? before, int? beforeId, int? limit) =>
+            ClaimsPrincipal user, AppDbContext db, string? type, string? sport, string? q, string[]? name,
+            DateTimeOffset? before, int? beforeId, int? limit) =>
         {
-            if (!TryReadWord<SessionType>(type, out var sessionType))
+            var errors = ReadFilter(type, sport, q, name, out var sessionType, out var onlySport, out var search);
+            if (errors.Count > 0)
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["type"] = ["Use gym, bouldering, run, hike, activity or trained, or leave type out for every session."],
-                });
-            }
-            if (!TryReadWord<Sport>(sport, out var onlySport))
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["sport"] = ["Use badminton, swimming, muayThai, cycling, yoga or other, or leave sport out."],
-                });
+                return Results.ValidationProblem(errors);
             }
 
             var userId = user.GetUserId();
@@ -233,6 +231,7 @@ public static class SessionEndpoints
             var sessions = await LoadFull(db)
                 .Where(s => s.UserId == userId)
                 .OfKind(sessionType, onlySport)
+                .Matching(search)
                 .NewestBefore(before?.UtcDateTime, beforeId)
                 .Take(take)
                 .ToListAsync();
@@ -242,7 +241,56 @@ public static class SessionEndpoints
             // one's records.
             var recordCounts = await RecordCountsAsync(db, userId, sessions.FirstOrDefault()?.StartedAt);
             var outlines = await RouteOutlines.LoadOwnAsync(db, sessions);
-            return Results.Ok(sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id), outlines.GetValueOrDefault(s.Id))).ToList());
+            var items = sessions.Select(s => ToListItem(s, recordCounts.GetValueOrDefault(s.Id), outlines.GetValueOrDefault(s.Id)));
+            if (search is null)
+            {
+                return Results.Ok(items.ToList());
+            }
+
+            // Your comments on this page's sessions, as the word may only be in one of those
+            var ids = sessions.Select(s => s.Id).ToList();
+            var comments = (await db.SessionComments
+                    .Where(c => ids.Contains(c.SessionId) && c.UserId == userId)
+                    .OrderBy(c => c.Id)
+                    .Select(c => new { c.SessionId, c.Text })
+                    .ToListAsync())
+                .ToLookup(c => c.SessionId, c => c.Text);
+            return Results.Ok(items
+                .Zip(sessions, (item, session) => item with { Match = search.MatchOf(session, comments[session.Id]) })
+                .ToList());
+        });
+
+        // How many sessions each month has, newest month first, for "Go to a month": [{ "month": "2026-12",
+        // "count": 11 }]. It takes the same filters and search as the list, so their sum is how many sessions
+        // a search found. Months are Malaysian ones, or where you are with ?zone=Asia/Tokyo, like the
+        // headings in History.
+        sessionRoutes.MapGet("/months", async (
+            ClaimsPrincipal user, AppDbContext db, string? type, string? sport, string? q, string[]? name, string? zone) =>
+        {
+            var errors = ReadFilter(type, sport, q, name, out var sessionType, out var onlySport, out var search);
+            var timeZone = MalaysiaTime.Zone;
+            if (!string.IsNullOrWhiteSpace(zone) && !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out timeZone))
+            {
+                errors["zone"] = ["Use a time zone's name, such as Asia/Kuala_Lumpur, or leave zone out."];
+            }
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var userId = user.GetUserId();
+            var started = await db.TrainingSessions
+                .Where(s => s.UserId == userId)
+                .OfKind(sessionType, onlySport)
+                .Matching(search)
+                .Select(s => s.StartedAt)
+                .ToListAsync();
+            // Grouped here rather than in SQL, so the time zones are the same ones the rest of the API uses
+            return Results.Ok(started
+                .GroupBy(utc => TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone!).ToString("yyyy-MM", CultureInfo.InvariantCulture))
+                .OrderByDescending(month => month.Key, StringComparer.Ordinal)
+                .Select(month => new MonthCount(month.Key, month.Count()))
+                .ToList());
         });
 
         // The kinds of session you've logged, the most logged first, so History's filter only offers those:
@@ -654,6 +702,33 @@ public static class SessionEndpoints
         }
 
         return (exercises, climbs);
+    }
+
+    // What the list and the month counts can be narrowed by: a type, a sport and a search. Returns what's
+    // wrong with them, by field, for a 400; empty when all is well.
+    private static Dictionary<string, string[]> ReadFilter(
+        string? type, string? sport, string? q, string[]? names,
+        out SessionType? sessionType, out Sport? onlySport, out SessionSearch? search)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (!TryReadWord(type, out sessionType))
+        {
+            errors["type"] = ["Use gym, bouldering, run, hike, activity or trained, or leave type out for every session."];
+        }
+        if (!TryReadWord(sport, out onlySport))
+        {
+            errors["sport"] = ["Use badminton, swimming, muayThai, cycling, yoga or other, or leave sport out."];
+        }
+        search = SessionSearch.Read(q, names);
+        if (q?.Trim().Length > SessionSearch.MaxLength)
+        {
+            errors["q"] = [$"Search with {SessionSearch.MaxLength} characters or fewer."];
+        }
+        if (names?.Length > SessionSearch.MaxNames)
+        {
+            errors["name"] = [$"Send {SessionSearch.MaxNames} exercise names or fewer."];
+        }
+        return errors;
     }
 
     // A filter's word as one of an enum's names, in any letter case: ?type=gym as a session type,
