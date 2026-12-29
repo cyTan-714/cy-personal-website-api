@@ -20,7 +20,7 @@ public class CoachNote
     // The Monday of the week it's about, in Malaysian days like the dashboard's weeks
     public DateOnly WeekStart { get; set; }
 
-    // The language it was written in, the member's at the time (Data/Languages.cs)
+    // The language it was written in, the one the member read the site in (Data/Languages.cs)
     [MaxLength(Languages.MaxLength)]
     public string Language { get; set; } = Languages.English;
 
@@ -42,4 +42,18 @@ public class CoachNote
     public DateOnly? RewrittenOn { get; set; }
 
     public int RewritesThatDay { get; set; }
+
+    // The same note in the site's other language (Part 155), all null until the member first asks for it
+    // there. It's translated once and kept beside the original, so switching back and forth is instant and
+    // always says the same thing. A rewrite empties these. TranslatedAt counts towards the daily limit.
+    [MaxLength(Languages.MaxLength)]
+    public string? TranslatedLanguage { get; set; }
+
+    [MaxLength(TextMaxLength)]
+    public string? TranslatedText { get; set; }
+
+    [MaxLength(TipMaxLength)]
+    public string? TranslatedTip { get; set; }
+
+    public DateTime? TranslatedAt { get; set; }
 }

@@ -1852,6 +1852,13 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note
 
 ###
 
+# 3b. The same note in the site's other language (Part 155). The first time takes a few seconds while it's
+#     translated ("language": "zh"); send it again and it's instant. Then try ?language=en: the first words,
+#     unchanged. Without a key, the sample answer starts with [zh].
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note?language=zh
+
+###
+
 # 4. Owner only (the test account is the owner in Development): write it again, 3 times a day.
 #    "rewritesLeft" goes down; the 4th time is 429 with "code": "coachRewriteLimit"
 POST {{CyPersonalWebsite.Api_HostAddress}}/api/coach-note/rewrite

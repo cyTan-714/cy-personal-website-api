@@ -2,7 +2,8 @@
 
 Once a week, the API turns a member's last finished week of training into a few plain facts, asks an AI
 model to write a short note and one tip from them, saves the note, and the site shows it on Home.
-Members choose to turn it on. Built in Parts 108 and 109 (API) and Part 110 (site).
+Members choose to turn it on. Built in Parts 108 and 109 (API) and Part 110 (site); Part 155 added the
+translation when a member switches language.
 
 ## How it works
 
@@ -11,6 +12,7 @@ Home (React)                          API (.NET)                                
 CoachNoteButton ── GET /api/coach-note ─▶ CoachNoteEndpoints
                                           ├─ turned on? no ─▶ notAsked / off
                                           ├─ note saved for last week? ─▶ return it (no AI call)
+                                          │    (in the other language ─▶ translate once, keep both)
                                           ├─ CoachFactsBuilder: last week's numbers
                                           │    (nothing logged ─▶ restWeek, no AI call)
                                           └─ CoachNoteWriter ─▶ ILlmClient ─▶ GroqClient ── POST ─▶ chat/completions
@@ -22,7 +24,8 @@ CoachNoteButton ── GET /api/coach-note ─▶ CoachNoteEndpoints
    Home has loaded, so a slow AI call never holds the page up.
 2. **The cheap checks come first** (`Endpoints/CoachNoteEndpoints.cs`). A member who hasn't chosen gets
    `notAsked` (the site offers it), a member who said no gets `off`. If a note for last week is already
-   in the `coach_notes` table, it's returned as it is: **one AI call per member per week**.
+   in the `coach_notes` table, it's returned as it is: **one AI call per member per week** (one more if
+   they switch language, see below).
 3. **The facts** (`Endpoints/CoachFacts.cs`). `CoachFactsBuilder` reuses the dashboard's queries
    (`DashboardEndpoints.LoadRowsAsync`, records, streak) to sum up the week Monday to Sunday (Malaysia
    time): sessions against the weekly target, days trained, minutes, kg lifted and sets per muscle,
@@ -42,6 +45,15 @@ CoachNoteButton ── GET /api/coach-note ─▶ CoachNoteEndpoints
 7. **Saved and shown.** The note is saved with the model's name, and the site shows it in a pop-up once
    per new week, then behind the sparkle button beside the accent colour button.
 
+## In the other language
+
+The site asks with `?language=en` or `zh`. If the saved note is in the other language,
+`CoachNoteWriter.TranslateAsync` sends the note's own words (no facts) to the model once, and the answer is
+checked like a note and saved in the same row (`translated_language`, `translated_text`, `translated_tip`,
+`translated_at`). From then on both languages come from the database, and they say the same thing. If the
+translation fails, the member still gets the note in the language it was written in, and it's tried again
+after 30 minutes. "Write it again" empties the translation, because the words it came from are gone.
+
 ## Privacy
 
 - Only numbers, exercise names and grades are sent. **Never** names, handles, email, session titles,
@@ -58,7 +70,7 @@ day on the free plan). To stay well inside that:
 | Guard | Where |
 | --- | --- |
 | One note per member per week (unique `user_id` + `week_start`) | `AppDbContext`, `CoachNote` |
-| At most 80 new notes a day across the site | `CoachNoteWriter.DailyLimit` |
+| At most 80 notes and translations a day across the site | `CoachNoteWriter.DailyLimit` |
 | 30 minute wait after a failed attempt | `CoachNoteWriter.WaitAfterFailure` |
 | Rate limit `coach`: 60 requests a minute | `Program.cs` |
 | "Write it again" for the site owner only, 3 a day | `CoachNoteEndpoints.RewritesPerDay` |
@@ -67,7 +79,7 @@ day on the free plan). To stay well inside that:
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/api/coach-note` | Last week's note: `status` is `notAsked`, `off`, `ready`, `restWeek` or `unavailable`, plus `weekStart`, `weekEnd`, `note`, `tip`, `language`, `rewritesLeft` |
+| GET | `/api/coach-note?language=zh` | Last week's note, in that language (`en` or `zh`; your account's when left out): `status` is `notAsked`, `off`, `ready`, `restWeek` or `unavailable`, plus `weekStart`, `weekEnd`, `note`, `tip`, `language`, `rewritesLeft` |
 | POST | `/api/coach-note/rewrite` | Owner only: write last week's note again (3 a day; 400 when off, 429 at the limit, 502 when it fails) |
 | PUT | `/api/settings/coach-note` | `{ "on": true }` or `false`. Off deletes the member's notes |
 
@@ -99,7 +111,7 @@ a different class in a service provider.
 | --- | --- |
 | `Services/Llm.cs` | `ILlmClient`, `LlmPrompt`, `LogLlm` |
 | `Services/GroqClient.cs` | `GroqOptions` and the HTTP call to Groq |
-| `Services/CoachNoteWriter.cs` | Limits, prompt, calling the model, `Parse`, saving |
+| `Services/CoachNoteWriter.cs` | Limits, prompts, calling the model, `Parse`, saving, translating |
 | `Endpoints/CoachFacts.cs` | `CoachFacts` records and `CoachFactsBuilder` |
 | `Endpoints/CoachNoteEndpoints.cs` | The three endpoints and `CoachNoteResponse` |
 | `Data/CoachNote.cs` | The `coach_notes` table |
@@ -111,5 +123,5 @@ a different class in a service provider.
 ## In one sentence (for interviews)
 
 An LLM feature behind an interface that sends only aggregated numbers for privacy, caches one result per
-user per week to control cost, validates the model's output like any untrusted input, and fails quietly
+user per week (and its translation) to control cost, validates the model's output like any untrusted input, and fails quietly
 so the page never breaks.
