@@ -252,6 +252,25 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("tip");
 
+                    b.Property<DateTime?>("TranslatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("translated_at");
+
+                    b.Property<string>("TranslatedLanguage")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("translated_language");
+
+                    b.Property<string>("TranslatedText")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("translated_text");
+
+                    b.Property<string>("TranslatedTip")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("translated_tip");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("text")

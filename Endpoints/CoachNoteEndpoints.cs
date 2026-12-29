@@ -19,7 +19,7 @@ public enum CoachNoteStatus
 }
 
 // The note for the last finished week (WeekStart is its Monday, WeekEnd its Sunday). Note and Tip are
-// only there when it's ready. RewritesLeft is for the site's owner, who can have it written again a few
+// only there when it's ready, and Language is the language they're in. RewritesLeft is for the site's owner, who can have it written again a few
 // times a day; it's 0 for everyone else.
 public record CoachNoteResponse(
     CoachNoteStatus Status,
@@ -42,7 +42,9 @@ public static class CoachNoteEndpoints
     {
         // Your note for last week. The first time you ask in a week, it's written then (a few seconds);
         // after that it comes from the database. Always 200: the status says what to show.
-        app.MapGet("/api/coach-note", async (ClaimsPrincipal user, AppDbContext db, CoachNoteWriter writer) =>
+        // ?language=en or zh asks for it in the language the site is in; without it, it's your account's.
+        // A note saved in the other language is translated the first time (a few seconds again), then kept.
+        app.MapGet("/api/coach-note", async (string? language, ClaimsPrincipal user, AppDbContext db, CoachNoteWriter writer) =>
         {
             var userId = user.GetUserId();
             var settings = await TrackerSetup.EnsureAsync(db, userId);
@@ -55,18 +57,23 @@ public static class CoachNoteEndpoints
                 return Results.Ok(Empty(status, monday));
             }
 
+            var wanted = await LanguageAsync(db, userId, language);
             var note = await db.CoachNotes.FirstOrDefaultAsync(n => n.UserId == userId && n.WeekStart == monday);
             if (note is not null)
             {
-                return Results.Ok(Ready(note, owner));
+                if (note.Language != wanted && note.TranslatedLanguage != wanted)
+                {
+                    await writer.TranslateAsync(note, wanted);
+                }
+                return Results.Ok(Ready(note, wanted, owner));
             }
 
-            var (result, written) = await writer.WriteAsync(userId, monday, Math.Clamp(settings.WeeklyTarget, 1, 14));
-            return Results.Ok(result == CoachWriteResult.Written ? Ready(written!, owner) : Empty(Status(result), monday));
+            var (result, written) = await writer.WriteAsync(userId, monday, Math.Clamp(settings.WeeklyTarget, 1, 14), wanted);
+            return Results.Ok(result == CoachWriteResult.Written ? Ready(written!, wanted, owner) : Empty(Status(result), monday));
         }).RequireAuthorization().RequireRateLimiting("coach");
 
         // The owner only: write last week's note again, for showing the feature (3 times a day)
-        app.MapPost("/api/coach-note/rewrite", async (ClaimsPrincipal user, AppDbContext db, CoachNoteWriter writer) =>
+        app.MapPost("/api/coach-note/rewrite", async (string? language, ClaimsPrincipal user, AppDbContext db, CoachNoteWriter writer) =>
         {
             var userId = user.GetUserId();
             var settings = await TrackerSetup.EnsureAsync(db, userId);
@@ -84,7 +91,8 @@ public static class CoachNoteEndpoints
                     statusCode: StatusCodes.Status429TooManyRequests);
             }
 
-            var (result, written) = await writer.WriteAsync(userId, monday, Math.Clamp(settings.WeeklyTarget, 1, 14), note);
+            var wanted = await LanguageAsync(db, userId, language);
+            var (result, written) = await writer.WriteAsync(userId, monday, Math.Clamp(settings.WeeklyTarget, 1, 14), wanted, note);
             if (result == CoachWriteResult.RestWeek)
             {
                 return Results.Ok(Empty(CoachNoteStatus.RestWeek, monday));
@@ -102,7 +110,7 @@ public static class CoachNoteEndpoints
                 written.RewrittenOn = today;
                 await db.SaveChangesAsync();
             }
-            return Results.Ok(Ready(written!, owner: true));
+            return Results.Ok(Ready(written!, wanted, owner: true));
         }).RequireAuthorization(SiteOwner.Policy).RequireRateLimiting("coach");
 
         // Turn the note on or off. Either answer hides the offer on Home; off also deletes your saved notes.
@@ -128,17 +136,26 @@ public static class CoachNoteEndpoints
     // The Monday of last week: the last week that's finished
     private static DateOnly LastWeek() => MalaysiaTime.WeekOf(MalaysiaTime.Today()).AddDays(-7);
 
+    // The language to answer in: the one asked for, or the account's when nothing (or nonsense) was asked
+    private static async Task<string> LanguageAsync(AppDbContext db, string userId, string? asked) =>
+        Languages.Clean(asked) ?? await db.Users.Where(u => u.Id == userId).Select(u => u.Language).FirstAsync();
+
     private static int RewritesLeft(CoachNote note) =>
         Math.Max(0, RewritesPerDay - (note.RewrittenOn == MalaysiaTime.Today() ? note.RewritesThatDay : 0));
 
-    private static CoachNoteResponse Ready(CoachNote note, bool owner) => new(
-        CoachNoteStatus.Ready,
-        note.WeekStart,
-        note.WeekStart.AddDays(6),
-        note.Text,
-        note.Tip,
-        note.Language,
-        owner ? RewritesLeft(note) : 0);
+    // The note in the language asked for when there is one, else as it was written
+    private static CoachNoteResponse Ready(CoachNote note, string language, bool owner)
+    {
+        var translated = note.Language != language && note.TranslatedLanguage == language;
+        return new(
+            CoachNoteStatus.Ready,
+            note.WeekStart,
+            note.WeekStart.AddDays(6),
+            translated ? note.TranslatedText : note.Text,
+            translated ? note.TranslatedTip : note.Tip,
+            translated ? language : note.Language,
+            owner ? RewritesLeft(note) : 0);
+    }
 
     private static CoachNoteResponse Empty(CoachNoteStatus status, DateOnly monday) =>
         new(status, monday, monday.AddDays(6), null, null, null, 0);
