@@ -72,6 +72,7 @@ public static class ErrorCodes
         new("sportFilter", "Use badminton, swimming, muayThai, cycling, yoga or other, or leave sport out."),
         new("searchLength", "Search with {max} characters or fewer."),
         new("searchNames", "Send {max} exercise names or fewer."),
+        new("islandHouse", "Pick a house."),
         new("timeZoneUnknown", "Use a time zone's name, such as Asia/Kuala_Lumpur, or leave zone out."),
         new("sessionClientId", "The session needs the id the phone gave it."),
         new("sessionTitle", "Give the session a title of up to 60 characters."),

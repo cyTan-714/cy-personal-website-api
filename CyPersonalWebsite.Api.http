@@ -2094,3 +2094,59 @@ GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?before=2026-11-30T16:00:0
 
 # 6. Without a search, the list is the same as before, with "match": null
 GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions?limit=3
+
+###
+
+### Part 160: the Community neighbourhood (sign in first)
+
+# 1. Your island ("you") and your neighbours', whoever trained most recently first. Only shared sessions count.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/islands
+
+###
+
+# 2. Find a neighbour by name or handle. An email never finds anyone: try one, and "count" is 0.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/islands?search=a&size=5
+
+###
+
+# 3. Visit an island: use a "handle" from answer 1, your own works too. "places" has the newest shared session of
+#    each kind.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/islands/cy
+
+###
+
+# 4. Only one kind of that member's older sessions
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/u/cy/sessions?type=gym&limit=3
+
+###
+
+# 5. Your own island before building: "built" is false, and "island" is the same as "suggested"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/island
+
+###
+
+# 6. Build it. What you leave out stays empty. Send 1 again: "you" has the new island.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/island
+Content-Type: application/json
+
+{
+  "house": "leafRoof",
+  "backLeft": "climbingWall",
+  "frontLeft": "gym",
+  "frontRight": "pool",
+  "spotRight": "lamp",
+  "spotFront": "flowers"
+}
+
+###
+
+# 7. No house: 400, with the code islandHouse
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/island
+Content-Type: application/json
+
+{ "frontLeft": "gym" }
+
+###
+
+# 8. Back to the island that fills itself
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/community/island

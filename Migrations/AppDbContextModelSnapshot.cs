@@ -293,6 +293,63 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("coach_notes", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.CommunityIsland", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("BackLeft")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("back_left");
+
+                    b.Property<string>("BackRight")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("back_right");
+
+                    b.Property<string>("FrontLeft")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("front_left");
+
+                    b.Property<string>("FrontRight")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("front_right");
+
+                    b.Property<string>("House")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("house");
+
+                    b.Property<string>("SpotFront")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_front");
+
+                    b.Property<string>("SpotLeft")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_left");
+
+                    b.Property<string>("SpotRight")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_right");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_community_islands");
+
+                    b.ToTable("community_islands", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -2217,6 +2274,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_coach_notes_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.CommunityIsland", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("CyPersonalWebsite.Api.Data.CommunityIsland", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_community_islands_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.Exercise", b =>

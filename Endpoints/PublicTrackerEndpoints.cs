@@ -169,12 +169,13 @@ public static class PublicTrackerEndpoints
 
     // Older sessions for one account's page, as this viewer may see them: the ones before the cursor,
     // 10 at a time unless limit says otherwise. The owner's page and members' pages (MemberPageEndpoints)
-    // both page this way.
+    // both page this way, and a member's page can ask for only one kind of session.
     internal static async Task<PublicFeed> LoadOlderAsync(
-        AppDbContext db, string userId, Viewer viewer, string? giverId, DateTimeOffset? before, int? beforeId, int? limit)
+        AppDbContext db, string userId, Viewer viewer, string? giverId, DateTimeOffset? before, int? beforeId, int? limit,
+        SessionType? type = null, Sport? sport = null)
     {
         var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
-        return await LoadFeedAsync(db, userId, viewer, giverId, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take);
+        return await LoadFeedAsync(db, userId, viewer, giverId, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take, type, sport);
     }
 
     // The records each of one account's sessions set, by session id, worked out from only the sessions
@@ -252,9 +253,10 @@ public static class PublicTrackerEndpoints
     // there is one (see NewestBefore in SessionQueries.cs)
     private static async Task<PublicFeed> LoadFeedAsync(
         AppDbContext db, string userId, Viewer viewer, string? giverId, ILookup<int, PersonalRecord> records,
-        DateTime? before, int? beforeId, int take)
+        DateTime? before, int? beforeId, int take, SessionType? type = null, Sport? sport = null)
     {
         var sessions = await VisibleSessions(SessionEndpoints.LoadFull(db), userId, viewer)
+            .OfKind(type, sport)
             .NewestBefore(before, beforeId)
             // One more than a page, to find out whether there are older ones, as Laravel's
             // simplePaginate() does

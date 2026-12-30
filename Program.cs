@@ -332,6 +332,8 @@ app.MapPlaceSessionEndpoints();
 app.MapPublicTrackerEndpoints();
 app.MapMemberPageEndpoints();
 app.MapFeedEndpoints();
+// The Community neighbourhood: members' small islands, visiting one, and building your own
+app.MapCommunityIslandEndpoints();
 app.MapKudosEndpoints();
 // Members' uploaded photos: uploading and removing your own, and the address that shows one
 app.MapAvatarPhotoEndpoints();
