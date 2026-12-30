@@ -14,6 +14,9 @@ public abstract record PushJob
     // Someone gave kudos to a session (a new kudos, not a repeat)
     public sealed record Kudos(int SessionId, string GiverId) : PushJob;
 
+    // Someone left a note on another member's session
+    public sealed record Note(int NoteId) : PushJob;
+
     // Someone confirmed their email and waits for the owner
     public sealed record NewSignUp : PushJob;
 
@@ -52,6 +55,9 @@ public class PushWorker(PushQueue queue, IServiceScopeFactory scopes, ILogger<Pu
                 {
                     case PushJob.Kudos kudos:
                         await SendKudosAsync(db, sender, kudos, stoppingToken);
+                        break;
+                    case PushJob.Note note:
+                        await SendNoteAsync(db, sender, note, stoppingToken);
                         break;
                     case PushJob.NewSignUp:
                         await SendNewSignUpAsync(db, scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>(), sender, stoppingToken);
@@ -103,6 +109,31 @@ public class PushWorker(PushQueue queue, IServiceScopeFactory scopes, ILogger<Pu
 
         var message = PushTexts.Kudos(author, session.Id, session.Title, giverName, recent.Count - 1);
         await sender.SendAsync(devices, message, PushSender.KudosLifetime, cancellationToken);
+    }
+
+    private static async Task SendNoteAsync(AppDbContext db, PushSender sender, PushJob.Note job, CancellationToken cancellationToken)
+    {
+        // Still there? Deleted straight away, there's nothing to tell. The note's text isn't read: the
+        // notification only says who left one.
+        var note = await (
+                from n in db.SessionNotes
+                join s in db.TrainingSessions on n.SessionId equals s.Id
+                join writer in db.Users on n.UserId equals writer.Id
+                where n.Id == job.NoteId && n.UserId != s.UserId
+                select new { SessionId = s.Id, s.Title, OwnerId = s.UserId, WriterName = writer.DisplayName })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (note is null)
+        {
+            return;
+        }
+        var owner = await db.Users.FirstOrDefaultAsync(u => u.Id == note.OwnerId, cancellationToken);
+        if (owner is null || owner.NotePushOff)
+        {
+            return;
+        }
+        var devices = await db.PushDevices.Where(d => d.UserId == owner.Id).ToListAsync(cancellationToken);
+        var message = PushTexts.Note(owner, note.SessionId, note.Title, note.WriterName);
+        await sender.SendAsync(devices, message, PushSender.NoteLifetime, cancellationToken);
     }
 
     private static async Task SendNewSignUpAsync(AppDbContext db, UserManager<AppUser> users, PushSender sender, CancellationToken cancellationToken)

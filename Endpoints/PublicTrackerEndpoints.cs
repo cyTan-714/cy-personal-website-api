@@ -47,7 +47,7 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // set. When the viewer may see it in full (a public session for anyone, a community or summary one for
 // members), it also has what's in it: its exercises with their done sets, or its problems, and the
 // records it set (Records for the gym, ClimbRecord for bouldering). A summary session shown to a
-// visitor stops at the totals, so those are empty and null. Notes and comments are never sent: this
+// visitor stops at the totals, so those are empty and null. The author's own notes and comments are never sent: this
 // record has no field for them, so one can't slip out by accident. A run's or hike's DistanceM and
 // ElevationGainM are totals too, so a summary shows them; they're null for the gym and bouldering.
 // Shown in full, a run or hike also has its OnFootRecords, and its RouteOutline: the route with its
@@ -56,6 +56,8 @@ public record PublicFeed(List<PublicSession> Sessions, bool HasMore);
 // doesn't load outlines (a place's page, which has no runs).
 // An activity's Sport and OwnActivity (its name and icon) say what kind it is, so a summary has them too,
 // and so does TrainedAs, what an "I trained today" says it was.
+// NotesCount is how many notes other members left on it. Null when this viewer can't read them: a visitor,
+// or anyone when its author switched notes off.
 // Its Effort, Details and ActivityRecords only come with a session shown in full.
 public record PublicSession(
     int Id,
@@ -88,7 +90,8 @@ public record PublicSession(
     Effort? Effort,
     ActivityDetails? Details,
     List<ActivityRecordResponse> ActivityRecords,
-    SessionType? TrainedAs);
+    SessionType? TrainedAs,
+    int? NotesCount);
 
 // An exercise in a session shown in full, with its done sets in order. For dumbbells, the weight of one.
 public record PublicExercise(int ExerciseId, string Name, Equipment Equipment, List<SetValues> Sets);
@@ -169,12 +172,13 @@ public static class PublicTrackerEndpoints
 
     // Older sessions for one account's page, as this viewer may see them: the ones before the cursor,
     // 10 at a time unless limit says otherwise. The owner's page and members' pages (MemberPageEndpoints)
-    // both page this way.
+    // both page this way, and a member's page can ask for only one kind of session.
     internal static async Task<PublicFeed> LoadOlderAsync(
-        AppDbContext db, string userId, Viewer viewer, string? giverId, DateTimeOffset? before, int? beforeId, int? limit)
+        AppDbContext db, string userId, Viewer viewer, string? giverId, DateTimeOffset? before, int? beforeId, int? limit,
+        SessionType? type = null, Sport? sport = null)
     {
         var take = Math.Clamp(limit ?? PageSize, 1, MaxPageSize);
-        return await LoadFeedAsync(db, userId, viewer, giverId, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take);
+        return await LoadFeedAsync(db, userId, viewer, giverId, await RecordsForAsync(db, userId, viewer), before?.UtcDateTime, beforeId, take, type, sport);
     }
 
     // The records each of one account's sessions set, by session id, worked out from only the sessions
@@ -252,9 +256,10 @@ public static class PublicTrackerEndpoints
     // there is one (see NewestBefore in SessionQueries.cs)
     private static async Task<PublicFeed> LoadFeedAsync(
         AppDbContext db, string userId, Viewer viewer, string? giverId, ILookup<int, PersonalRecord> records,
-        DateTime? before, int? beforeId, int take)
+        DateTime? before, int? beforeId, int take, SessionType? type = null, Sport? sport = null)
     {
         var sessions = await VisibleSessions(SessionEndpoints.LoadFull(db), userId, viewer)
+            .OfKind(type, sport)
             .NewestBefore(before, beforeId)
             // One more than a page, to find out whether there are older ones, as Laravel's
             // simplePaginate() does
@@ -264,9 +269,11 @@ public static class PublicTrackerEndpoints
         var page = sessions.Take(take).ToList();
         var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), giverId);
         var outlines = await RouteOutlines.LoadAsync(db, page, viewer);
+        var notes = await NoteEndpoints.CountsAsync(db, page, viewer);
         return new PublicFeed(
             page.Select(s => ToPublicSession(
-                s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None), outlines.GetValueOrDefault(s.Id))).ToList(),
+                s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None), outlines.GetValueOrDefault(s.Id),
+                notes.TryGetValue(s.Id, out var count) ? count : null)).ToList(),
             HasMore: sessions.Count > take);
     }
 
@@ -276,7 +283,7 @@ public static class PublicTrackerEndpoints
     // RouteOutlines.LoadAsync, which only gives one for a session shown in full; it's checked again here.
     internal static PublicSession ToPublicSession(
         TrainingSession session, Viewer viewer, IEnumerable<PersonalRecord> records, KudosSummary kudos,
-        List<List<double[]>>? outline = null)
+        List<List<double[]>>? outline = null, int? notesCount = null)
     {
         // The totals, the same as in your own sessions list
         var totals = SessionEndpoints.ToListItem(session, records.Count());
@@ -342,6 +349,7 @@ public static class PublicTrackerEndpoints
             ActivityRecords: inFull
                 ? records.OfType<ActivityRecord>().Select(SessionEndpoints.ToActivityRecordResponse).ToList()
                 : [],
-            totals.TrainedAs);
+            totals.TrainedAs,
+            NotesCount: viewer == Viewer.Member ? notesCount : null);
     }
 }

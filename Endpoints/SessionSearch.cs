@@ -117,7 +117,7 @@ public record SessionSearch(string[] Words, string[] BuiltInNames)
     private static bool Has(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
 
     // The word as a LIKE pattern: anywhere in the text. A typed % or _ means itself, not "anything".
-    private static string Pattern(string word) =>
+    internal static string Pattern(string word) =>
         "%" + word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
     // A long note cut to the part around the first word found, with … where something is left out

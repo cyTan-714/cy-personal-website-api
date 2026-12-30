@@ -19,6 +19,7 @@ public class PushSender(HttpClient http, PushOptions options, AppDbContext db, I
     // How long the push service keeps trying a phone that's switched off: a stale kudos isn't worth
     // showing days later, a waiting sign-up still is
     public static readonly TimeSpan KudosLifetime = TimeSpan.FromDays(1);
+    public static readonly TimeSpan NoteLifetime = TimeSpan.FromDays(3);
     public static readonly TimeSpan SignUpLifetime = TimeSpan.FromDays(3);
     public static readonly TimeSpan TestLifetime = TimeSpan.FromMinutes(10);
 

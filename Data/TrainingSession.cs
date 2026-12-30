@@ -212,7 +212,8 @@ public class SessionClimb
 }
 
 // A comment on a session, added after it's saved: how it felt the next day, what to try next time.
-// For now only the session's owner can comment on it. Comments from other people come later.
+// The owner's own diary: only they write these and only they see them. What other members write is a
+// SessionNote (Data/SessionNote.cs), in a table of its own.
 public class SessionComment
 {
     public int Id { get; set; }

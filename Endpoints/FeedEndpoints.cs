@@ -7,8 +7,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 
 // GET /api/feed: the Community feed, for approved members only. Everyone's shared sessions, newest
 // first, a page at a time: the ones members may see by the one rule in SessionAccess.cs (Community,
-// Public summary and Public, all in full), yours included. Only me sessions never show, and notes and
-// comments are never sent (PublicSession has no field for them). There's no following: with sign-up by
+// Public summary and Public, all in full), yours included. Only me sessions never show, and their
+// authors' own notes and comments are never sent (PublicSession has no field for them). There's no following: with sign-up by
 // approval, the community is small enough that everyone's sessions is the right feed.
 public record FeedResponse(List<FeedItem> Sessions, bool HasMore);
 
@@ -60,12 +60,13 @@ public static class FeedEndpoints
             var givers = await KudosEndpoints.GiversAsync(db, page.Where(s => s.UserId == userId).Select(s => s.Id));
             // Runs' and hikes' outlines, each cut by its author's privacy zones
             var outlines = await RouteOutlines.LoadAsync(db, page, viewer);
+            var notes = await NoteEndpoints.CountsAsync(db, page, viewer);
 
             return Results.Ok(new FeedResponse(
                 page.Select(s => new FeedItem(
                         PublicTrackerEndpoints.ToPublicSession(
                             s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None),
-                            outlines.GetValueOrDefault(s.Id)),
+                            outlines.GetValueOrDefault(s.Id), notes.TryGetValue(s.Id, out var count) ? count : null),
                         authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown),
                         IsYours: s.UserId == userId,
                         KudosFrom: givers.GetValueOrDefault(s.Id) ?? []))

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using CyPersonalWebsite.Api.Data;
 using CyPersonalWebsite.Api.Endpoints;
 using CyPersonalWebsite.Api.Services;
@@ -196,6 +197,12 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueLimit = 0;
     });
 
+    // At most 20 notes in 10 minutes for each member (Part 161), so nobody can flood someone's session. A
+    // partition is a counter of its own: Limit::perMinutes(10, 20)->by($user->id) in Laravel.
+    options.AddPolicy("notes", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindUserId() ?? "",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+
     // At most 120 visitor events a minute in total: plenty for real visits,
     // while a script can't fill the database
     options.AddFixedWindowLimiter("events", limiter =>
@@ -332,7 +339,11 @@ app.MapPlaceSessionEndpoints();
 app.MapPublicTrackerEndpoints();
 app.MapMemberPageEndpoints();
 app.MapFeedEndpoints();
+// The Community neighbourhood: members' small islands, visiting one, and building your own
+app.MapCommunityIslandEndpoints();
 app.MapKudosEndpoints();
+// Notes members leave on each other's sessions, and your mailbox
+app.MapNoteEndpoints();
 // Members' uploaded photos: uploading and removing your own, and the address that shows one
 app.MapAvatarPhotoEndpoints();
 // Notifications on members' phones: turning them on for a phone, which ones you get, a test

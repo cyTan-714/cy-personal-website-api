@@ -706,7 +706,7 @@ public static class SessionEndpoints
 
     // What the list and the month counts can be narrowed by: a type, a sport and a search. Returns what's
     // wrong with them, by field, for a 400; empty when all is well.
-    private static Dictionary<string, string[]> ReadFilter(
+    internal static Dictionary<string, string[]> ReadFilter(
         string? type, string? sport, string? q, string[]? names,
         out SessionType? sessionType, out Sport? onlySport, out SessionSearch? search)
     {

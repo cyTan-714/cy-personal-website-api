@@ -42,11 +42,18 @@ public static class MemberPageEndpoints
         });
 
         // Older sessions for the page, newest first, as on the tracker page: ?before= and &beforeId= from
-        // the last one shown, 10 at a time unless ?limit= says otherwise, and the same ?asVisitor=true
+        // the last one shown, 10 at a time unless ?limit= says otherwise, and the same ?asVisitor=true.
+        // ?type=gym or ?sport=yoga only gives that kind, with the same words as your own sessions list.
         pages.MapGet("/sessions", async (
             string handle, ClaimsPrincipal user, AppDbContext db,
-            DateTimeOffset? before, int? beforeId, int? limit, bool? asVisitor) =>
+            DateTimeOffset? before, int? beforeId, int? limit, bool? asVisitor, string? type, string? sport) =>
         {
+            var errors = SessionEndpoints.ReadFilter(type, sport, null, null, out var sessionType, out var onlySport, out _);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
             var member = await FindAsync(db, handle);
             if (member is null)
             {
@@ -55,7 +62,7 @@ public static class MemberPageEndpoints
 
             var viewer = SessionAccess.ViewerOf(user, asVisitor == true);
             return Results.Ok(await PublicTrackerEndpoints.LoadOlderAsync(
-                db, member.Id, viewer, KudosEndpoints.GiverId(user, viewer), before, beforeId, limit));
+                db, member.Id, viewer, KudosEndpoints.GiverId(user, viewer), before, beforeId, limit, sessionType, onlySport));
         });
 
         return app;
@@ -64,7 +71,7 @@ public static class MemberPageEndpoints
     // The approved account with this handle, or null. Handles are saved in lower case, so /u/Aina finds
     // aina. Selects only the fields the page needs, so nothing else about the account (its email
     // above all) leaves the database.
-    private static Task<FoundMember?> FindAsync(AppDbContext db, string handle)
+    internal static Task<FoundMember?> FindAsync(AppDbContext db, string handle)
     {
         var wanted = handle.Trim().ToLowerInvariant();
         return db.Users
@@ -74,5 +81,5 @@ public static class MemberPageEndpoints
     }
 
     // The fields FindAsync reads, and nothing more
-    private record FoundMember(string Id, string? DisplayName, string Handle, string? Avatar);
+    internal record FoundMember(string Id, string? DisplayName, string Handle, string? Avatar);
 }

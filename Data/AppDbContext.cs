@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionClimb> SessionClimbs => Set<SessionClimb>();
     public DbSet<SessionComment> SessionComments => Set<SessionComment>();
     public DbSet<SessionKudos> SessionKudos => Set<SessionKudos>();
+    public DbSet<SessionNote> SessionNotes => Set<SessionNote>();
     public DbSet<SessionRoute> SessionRoutes => Set<SessionRoute>();
     public DbSet<PrivacyZone> PrivacyZones => Set<PrivacyZone>();
     public DbSet<Place> Places => Set<Place>();
@@ -44,6 +45,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<CoachNote> CoachNotes => Set<CoachNote>();
     public DbSet<IslandUnlock> IslandUnlocks => Set<IslandUnlock>();
+    public DbSet<CommunityIsland> CommunityIslands => Set<CommunityIsland>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -238,6 +240,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             unlocks.HasOne<AppUser>().WithMany().HasForeignKey(u => u.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        // The island each member builds in Community (Data/CommunityIsland.cs): one a member, going with
+        // the account, with what stands on it saved as words
+        builder.Entity<CommunityIsland>(islands =>
+        {
+            islands.HasKey(i => i.UserId);
+            islands.Property(i => i.House).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.BackLeft).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.BackRight).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.FrontLeft).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.FrontRight).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.SpotLeft).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.SpotRight).HasConversion<string>().HasMaxLength(20);
+            islands.Property(i => i.SpotFront).HasConversion<string>().HasMaxLength(20);
+            islands.HasOne<AppUser>().WithOne().HasForeignKey<CommunityIsland>(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // Phones that get a member's notifications (Data/PushDevice.cs). An address belongs to one
         // account at a time, and goes with the account.
         builder.Entity<PushDevice>(devices =>
@@ -254,6 +272,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             kudos.HasKey(k => new { k.SessionId, k.UserId });
             kudos.HasOne<TrainingSession>().WithMany().HasForeignKey(k => k.SessionId).OnDelete(DeleteBehavior.Cascade);
             kudos.HasOne<AppUser>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Notes members leave on each other's sessions (Data/SessionNote.cs), going with the session or
+        // the writer's account
+        builder.Entity<SessionNote>(notes =>
+        {
+            notes.HasIndex(n => n.SessionId);
+            notes.HasIndex(n => n.UserId);
+            notes.HasOne<TrainingSession>().WithMany().HasForeignKey(n => n.SessionId).OnDelete(DeleteBehavior.Cascade);
+            notes.HasOne<AppUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Place>(places =>

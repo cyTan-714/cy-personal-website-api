@@ -51,9 +51,12 @@ public class AppUser : IdentityUser
 
     // Notifications this member turned off, for every phone where the app has notifications on
     // (Data/PushDevice.cs). Stored as "off" so that false, the value a new column gets, means on: a
-    // member who turns notifications on for a phone gets both unless they switch one off. They're
-    // shown to the site the other way round, as kudos and newSignUps (Endpoints/PushEndpoints.cs).
+    // member who turns notifications on for a phone gets all of them unless they switch one off. They're
+    // shown to the site the other way round, as kudos, notes and newSignUps (Endpoints/PushEndpoints.cs).
     public bool KudosPushOff { get; set; }
+
+    // A note someone left on one of their sessions (Data/SessionNote.cs)
+    public bool NotePushOff { get; set; }
 
     // Only the site's owner hears about new sign-ups
     public bool SignUpPushOff { get; set; }
