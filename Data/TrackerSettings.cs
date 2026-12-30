@@ -57,6 +57,13 @@ public class TrackerSettings
     // so new members don't get old news.
     public DateOnly? WhatsNewSeenOn { get; set; }
 
+    // Whether this member switched off notes from others on their sessions (Data/SessionNote.cs). Stored
+    // as "off" so that false, the value a new column gets, means on.
+    public bool NotesOff { get; set; }
+
+    // The newest note their mailbox has shown them, or null for none yet. Later ones count as new.
+    public int? NotesSeenId { get; set; }
+
     // Always stored in UTC, like the times above
     public DateTime UpdatedAt { get; set; }
 

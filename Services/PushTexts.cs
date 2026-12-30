@@ -39,6 +39,17 @@ public static class PushTexts
         return new PushMessage(heading, body, $"/dashboard/sessions/{sessionId}", $"kudos-{sessionId}");
     }
 
+    // A note on your session: who left it, not what it says, as anyone near the phone can read this
+    public static PushMessage Note(AppUser to, int sessionId, string sessionTitle, string? writerName)
+    {
+        var title = string.IsNullOrWhiteSpace(sessionTitle) ? null : sessionTitle.Trim();
+        var name = string.IsNullOrWhiteSpace(writerName) ? null : writerName.Trim();
+        var (heading, body) = to.Language == Languages.Chinese
+            ? (title is null ? "你的训练收到了留言" : $"「{title}」收到了留言", $"{name ?? "一位成员"}给你留了言")
+            : (title is null ? "A note on your session" : $"A note on {title}", $"{name ?? "A member"} left you a note");
+        return new PushMessage(heading, body, $"/dashboard/sessions/{sessionId}", $"notes-{sessionId}");
+    }
+
     // For the owner: someone confirmed their email and waits to be let in. No name: the Members page has it.
     public static PushMessage NewSignUp(AppUser to) => to.Language == Languages.Chinese
         ? new("有新注册待审核", "有人在等你批准。", "/dashboard/members", "new-sign-up")

@@ -66,13 +66,15 @@ public static class PlaceSessionEndpoints
             // each session kudos, and which sessions are theirs
             var memberId = KudosEndpoints.GiverId(user, viewer);
             var kudos = await KudosEndpoints.SummariesAsync(db, page.Select(s => s.Id), memberId);
+            var notes = await NoteEndpoints.CountsAsync(db, page, viewer);
 
             return Results.Ok(new PlaceSessionsResponse(
                 viewer,
                 count,
                 page.Select(s => new PlaceSession(
                         PublicTrackerEndpoints.ToPublicSession(
-                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None)),
+                            s, viewer, records[s.UserId][s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None),
+                            notesCount: notes.TryGetValue(s.Id, out var notesOnIt) ? notesOnIt : null),
                         authors.GetValueOrDefault(s.UserId, SessionAuthors.Unknown),
                         IsYours: memberId != null && s.UserId == memberId))
                     .ToList(),

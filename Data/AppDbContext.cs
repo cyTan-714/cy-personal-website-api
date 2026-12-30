@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SessionClimb> SessionClimbs => Set<SessionClimb>();
     public DbSet<SessionComment> SessionComments => Set<SessionComment>();
     public DbSet<SessionKudos> SessionKudos => Set<SessionKudos>();
+    public DbSet<SessionNote> SessionNotes => Set<SessionNote>();
     public DbSet<SessionRoute> SessionRoutes => Set<SessionRoute>();
     public DbSet<PrivacyZone> PrivacyZones => Set<PrivacyZone>();
     public DbSet<Place> Places => Set<Place>();
@@ -271,6 +272,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             kudos.HasKey(k => new { k.SessionId, k.UserId });
             kudos.HasOne<TrainingSession>().WithMany().HasForeignKey(k => k.SessionId).OnDelete(DeleteBehavior.Cascade);
             kudos.HasOne<AppUser>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Notes members leave on each other's sessions (Data/SessionNote.cs), going with the session or
+        // the writer's account
+        builder.Entity<SessionNote>(notes =>
+        {
+            notes.HasIndex(n => n.SessionId);
+            notes.HasIndex(n => n.UserId);
+            notes.HasOne<TrainingSession>().WithMany().HasForeignKey(n => n.SessionId).OnDelete(DeleteBehavior.Cascade);
+            notes.HasOne<AppUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Place>(places =>

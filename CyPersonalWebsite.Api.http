@@ -2150,3 +2150,57 @@ Content-Type: application/json
 
 # 8. Back to the island that fills itself
 DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/community/island
+
+###
+
+### Part 161: notes from other members (sign in first)
+
+# 1. The notes on a session: use the id of one another member shares, from /api/feed
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/1/notes
+
+###
+
+# 2. Leave one: 201. The owner's phone gets "... left you a note", or the console says it would.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/1/notes
+Content-Type: application/json
+
+{ "text": "Nice pace!" }
+
+###
+
+# 3. Delete it again, with the id from answer 2: 204
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/sessions/1/notes/1
+
+###
+
+# 4. Your mailbox: what others left on your sessions, and how many are new
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/notes
+
+###
+
+# 5. You've seen them up to this one, the first "id" in answer 4. Send 4 again: "newCount" is 0.
+POST {{CyPersonalWebsite.Api_HostAddress}}/api/notes/seen
+Content-Type: application/json
+
+{ "noteId": 1 }
+
+###
+
+# 6. Your settings now end with "notesOn". Off, nobody can leave notes on your sessions.
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/settings
+
+###
+
+# 7. No notification for notes, kudos stay as they are
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/settings
+Content-Type: application/json
+
+{ "notes": false }
+
+###
+
+# 8. And on again
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/settings
+Content-Type: application/json
+
+{ "notes": true }

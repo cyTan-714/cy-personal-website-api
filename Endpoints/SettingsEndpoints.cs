@@ -10,6 +10,8 @@ namespace CyPersonalWebsite.Api.Endpoints;
 // setup page sends it). Left out or false, nothing changes: setting up can't be undone.
 // CoachNoteOn: GET says whether the weekly coach's note is on. PUT ignores it: the note has its own
 // endpoint, PUT /api/settings/coach-note (Endpoints/CoachNoteEndpoints.cs).
+// NotesOn: whether other members can leave notes on your sessions. PUT can leave it out, and then it
+// stays as it is.
 public record SettingsData(
     bool RestTimerOn,
     int RestSeconds,
@@ -19,7 +21,8 @@ public record SettingsData(
     decimal MachineStep,
     int? WeeklyTarget = null,
     bool? SetUp = null,
-    bool? CoachNoteOn = null);
+    bool? CoachNoteOn = null,
+    bool? NotesOn = null);
 
 public static class SettingsEndpoints
 {
@@ -72,6 +75,10 @@ public static class SettingsEndpoints
             {
                 settings.WeeklyTarget = weeklyTarget;
             }
+            if (request.NotesOn is bool notesOn)
+            {
+                settings.NotesOff = !notesOn;
+            }
             if (request.SetUp == true && settings.SetUpAt is null)
             {
                 settings.SetUpAt = DateTime.UtcNow;
@@ -94,5 +101,6 @@ public static class SettingsEndpoints
         settings.MachineStep,
         settings.WeeklyTarget,
         settings.SetUpAt is not null,
-        settings.CoachNoteOn);
+        settings.CoachNoteOn,
+        !settings.NotesOff);
 }

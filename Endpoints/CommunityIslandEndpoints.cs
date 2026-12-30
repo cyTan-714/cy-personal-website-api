@@ -263,7 +263,7 @@ public static class CommunityIslandEndpoints
     }
 
     // One member's newest shared session of each kind, in full, as their page shows it: with its records,
-    // its kudos, and a route outline cut by their privacy zones
+    // its kudos, how many notes it has, and a route outline cut by their privacy zones
     private static async Task<Dictionary<(SessionType, Sport?), PublicSession>> NewestByKindAsync(
         AppDbContext db, string memberId, string viewerId)
     {
@@ -283,9 +283,11 @@ public static class CommunityIslandEndpoints
         var records = await PublicTrackerEndpoints.RecordsForAsync(db, memberId, viewer);
         var kudos = await KudosEndpoints.SummariesAsync(db, ids, viewerId);
         var outlines = await RouteOutlines.LoadAsync(db, sessions, viewer);
+        var notes = await NoteEndpoints.CountsAsync(db, sessions, viewer);
         return sessions.ToDictionary(
             s => (s.TrainedAs ?? s.Type, s.Sport),
             s => PublicTrackerEndpoints.ToPublicSession(
-                s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None), outlines.GetValueOrDefault(s.Id)));
+                s, viewer, records[s.Id], kudos.GetValueOrDefault(s.Id, KudosSummary.None), outlines.GetValueOrDefault(s.Id),
+                notes.TryGetValue(s.Id, out var count) ? count : null));
     }
 }

@@ -12,8 +12,8 @@ public record PushSubscriptionRequest(string? Endpoint, PushKeys? Keys);
 public record PushEndpointRequest(string? Endpoint);
 
 // Which notifications this account gets, on every phone where they're on. NewSignUps is only for the
-// site's owner: null for everyone else. PUT can leave either out, and then it stays as it is.
-public record PushSettingsData(bool? Kudos, bool? NewSignUps);
+// site's owner: null for everyone else. PUT can leave any of them out, and then it stays as it is.
+public record PushSettingsData(bool? Kudos, bool? NewSignUps, bool? Notes = null);
 
 // Notifications on members' phones (Part 81). The site only turns them on in the installed app, after the
 // member taps the switch in Settings > Notifications (Part 82). Approved members only, like the tracker.
@@ -127,6 +127,10 @@ public static class PushEndpoints
             {
                 account.KudosPushOff = !kudos;
             }
+            if (request.Notes is bool notes)
+            {
+                account.NotePushOff = !notes;
+            }
             // Only the owner has this one; anyone else sending it changes nothing
             if (request.NewSignUps is bool signUps && user.IsInRole(SiteOwner.Role))
             {
@@ -140,5 +144,5 @@ public static class PushEndpoints
     }
 
     private static PushSettingsData ToData(AppUser account, ClaimsPrincipal user) =>
-        new(!account.KudosPushOff, user.IsInRole(SiteOwner.Role) ? !account.SignUpPushOff : null);
+        new(!account.KudosPushOff, user.IsInRole(SiteOwner.Role) ? !account.SignUpPushOff : null, !account.NotePushOff);
 }
