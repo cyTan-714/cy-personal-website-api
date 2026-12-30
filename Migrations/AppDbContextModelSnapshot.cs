@@ -117,6 +117,10 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("normalized_user_name");
 
+                    b.Property<bool>("NotePushOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("note_push_off");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
@@ -1610,6 +1614,46 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("session_kudos", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_notes");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_session_notes_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_session_notes_user_id");
+
+                    b.ToTable("session_notes", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionRoute", b =>
                 {
                     b.Property<int>("SessionId")
@@ -1732,6 +1776,14 @@ namespace CyPersonalWebsite.Api.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("machine_step");
+
+                    b.Property<bool>("NotesOff")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notes_off");
+
+                    b.Property<int?>("NotesSeenId")
+                        .HasColumnType("integer")
+                        .HasColumnName("notes_seen_id");
 
                     b.Property<int>("RestSeconds")
                         .HasColumnType("integer")
@@ -2457,6 +2509,23 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_session_kudos_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionNote", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.TrainingSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_notes_training_sessions_session_id");
+
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_notes_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.SessionRoute", b =>
