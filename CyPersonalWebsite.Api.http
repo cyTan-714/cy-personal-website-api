@@ -2240,10 +2240,53 @@ Content-Type: application/json
 
 ###
 
-# 5. The pool has no inside yet: 404
-GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
+# 5. A house isn't a place to go inside: 404
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/house
 
 ###
 
 # 6. Back to the standard gym
 DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/gym
+
+###
+
+### Part 172: the inside of the other seven places (sign in first)
+
+# 1. The pool before changing it: a sun lounger, a beach ball and a parasol
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
+
+###
+
+# 2. Swap "pool" for climbingWall, track, court, camp, yogaGarden or punchBag: each has its own three things
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/camp
+
+###
+
+# 3. Change your pool
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
+Content-Type: application/json
+
+{
+  "wall": "lilac",
+  "left": "parasol",
+  "front": "swimBoards",
+  "right": "plant"
+}
+
+###
+
+# 4. Kettlebells belong in the gym, and a parasol is too tall for the front: 400 for left and front
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
+Content-Type: application/json
+
+{ "wall": "sky", "left": "kettlebells", "front": "parasol" }
+
+###
+
+# 5. Visit your own island with your handle: "rooms" has every place that stands on it
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/islands/cy
+
+###
+
+# 6. Back to the standard pool
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
