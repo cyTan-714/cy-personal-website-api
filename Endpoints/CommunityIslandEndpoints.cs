@@ -26,9 +26,11 @@ public record NewestShared(SessionType Type, Sport? Sport, DateTime StartedAt);
 public record IslandOwner(string? Name, string? Handle, bool IsOwner, string? Avatar);
 
 // GET /api/community/islands/{handle}: visiting one island. Places has one entry for each kind of
-// training they share, the most recent first, each with its newest session in full.
+// training they share, the most recent first, each with its newest session in full. Rooms has the places
+// on the island you can go into (Part 168, IslandRoomEndpoints.cs).
 public record IslandVisitResponse(
-    IslandOwner Member, bool IsYours, IslandLayout Island, int SharedSessions, List<IslandVisitPlace> Places);
+    IslandOwner Member, bool IsYours, IslandLayout Island, int SharedSessions, List<IslandVisitPlace> Places,
+    List<VisitedRoom> Rooms);
 
 // Piece is where these sessions belong when it stands on the island. It's null for a kind without a large
 // piece, such as a ride (the bicycle) or an activity of their own.
@@ -155,12 +157,13 @@ public static class CommunityIslandEndpoints
             var userId = user.GetUserId();
             var shared = (await SharedKindsAsync(db, [member.Id])).GetValueOrDefault(member.Id) ?? [];
             var built = await db.CommunityIslands.FirstOrDefaultAsync(i => i.UserId == member.Id);
+            var island = LayoutOf(member.Id, built, shared);
             var newest = await NewestByKindAsync(db, member.Id, userId);
 
             return Results.Ok(new IslandVisitResponse(
                 new IslandOwner(member.DisplayName, member.Handle, member.Id == await SiteOwner.FindIdAsync(users, config), member.Avatar),
                 IsYours: member.Id == userId,
-                LayoutOf(member.Id, built, shared),
+                island,
                 shared.Sum(kind => kind.Sessions),
                 shared
                     .Where(kind => newest.ContainsKey((kind.Type, kind.Sport)))
@@ -171,7 +174,8 @@ public static class CommunityIslandEndpoints
                         CommunityIslandRules.PieceFor(kind.Type, kind.Sport),
                         kind.Sessions,
                         newest[(kind.Type, kind.Sport)]))
-                    .ToList()));
+                    .ToList(),
+                await IslandRoomEndpoints.OnIslandAsync(db, member.Id, island)));
         });
 
         // Your island, for building it

@@ -2204,3 +2204,46 @@ PUT {{CyPersonalWebsite.Api_HostAddress}}/api/push/settings
 Content-Type: application/json
 
 { "notes": true }
+
+###
+
+### Part 168: the inside of the gym (sign in first)
+
+# 1. Your gym before changing it: "changed" is false, and "room" is the same as "standard"
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/gym
+
+###
+
+# 2. Change it. What you leave out stays empty.
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/gym
+Content-Type: application/json
+
+{
+  "wall": "sky",
+  "left": "punchBag",
+  "front": "bell",
+  "right": "trophy"
+}
+
+###
+
+# 3. Visit your own island with your handle: "rooms" at the end has the gym as you left it, when a gym stands on it
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/islands/cy
+
+###
+
+# 4. The punch bag doesn't fit in front, and there's no wall colour: 400, with the codes roomThing and roomWall
+PUT {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/gym
+Content-Type: application/json
+
+{ "front": "punchBag" }
+
+###
+
+# 5. The pool has no inside yet: 404
+GET {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/pool
+
+###
+
+# 6. Back to the standard gym
+DELETE {{CyPersonalWebsite.Api_HostAddress}}/api/community/rooms/gym

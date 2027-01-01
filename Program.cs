@@ -341,6 +341,8 @@ app.MapMemberPageEndpoints();
 app.MapFeedEndpoints();
 // The Community neighbourhood: members' small islands, visiting one, and building your own
 app.MapCommunityIslandEndpoints();
+// The insides of the places on your island, such as the gym
+app.MapIslandRoomEndpoints();
 app.MapKudosEndpoints();
 // Notes members leave on each other's sessions, and your mailbox
 app.MapNoteEndpoints();

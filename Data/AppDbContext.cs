@@ -46,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CoachNote> CoachNotes => Set<CoachNote>();
     public DbSet<IslandUnlock> IslandUnlocks => Set<IslandUnlock>();
     public DbSet<CommunityIsland> CommunityIslands => Set<CommunityIsland>();
+    public DbSet<IslandRoom> IslandRooms => Set<IslandRoom>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -254,6 +255,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             islands.Property(i => i.SpotRight).HasConversion<string>().HasMaxLength(20);
             islands.Property(i => i.SpotFront).HasConversion<string>().HasMaxLength(20);
             islands.HasOne<AppUser>().WithOne().HasForeignKey<CommunityIsland>(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The insides of the places on it (Data/IslandRoom.cs): one a member for each place, saved as
+        // words and going with the account
+        builder.Entity<IslandRoom>(rooms =>
+        {
+            rooms.HasKey(r => new { r.UserId, r.Place });
+            rooms.Property(r => r.Place).HasConversion<string>().HasMaxLength(20);
+            rooms.Property(r => r.Wall).HasConversion<string>().HasMaxLength(20);
+            rooms.Property(r => r.SpotLeft).HasConversion<string>().HasMaxLength(20);
+            rooms.Property(r => r.SpotFront).HasConversion<string>().HasMaxLength(20);
+            rooms.Property(r => r.SpotRight).HasConversion<string>().HasMaxLength(20);
+            rooms.HasOne<AppUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Phones that get a member's notifications (Data/PushDevice.cs). An address belongs to one
