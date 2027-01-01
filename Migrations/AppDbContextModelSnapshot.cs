@@ -1067,6 +1067,48 @@ namespace CyPersonalWebsite.Api.Migrations
                     b.ToTable("exercise_steps", (string)null);
                 });
 
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandRoom", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("place");
+
+                    b.Property<string>("SpotFront")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_front");
+
+                    b.Property<string>("SpotLeft")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_left");
+
+                    b.Property<string>("SpotRight")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("spot_right");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Wall")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("wall");
+
+                    b.HasKey("UserId", "Place")
+                        .HasName("pk_island_rooms");
+
+                    b.ToTable("island_rooms", (string)null);
+                });
+
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandUnlock", b =>
                 {
                     b.Property<string>("UserId")
@@ -2362,6 +2404,16 @@ namespace CyPersonalWebsite.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_exercise_steps_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandRoom", b =>
+                {
+                    b.HasOne("CyPersonalWebsite.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_island_rooms_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("CyPersonalWebsite.Api.Data.IslandUnlock", b =>
