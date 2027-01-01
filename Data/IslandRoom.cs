@@ -1,6 +1,6 @@
 namespace CyPersonalWebsite.Api.Data;
 
-// The colour of a room's back wall. Cocoa is the brown it's drawn in.
+// The colour of a room's back wall
 public enum RoomWall
 {
     Cocoa,
@@ -23,13 +23,55 @@ public enum RoomThing
     Trophy,
     Bench,
     Bell,
+
+    // The climbing hall
+    CrashPad,
+    ChalkBucket,
+    ShoeRack,
+    RopeStand,
+
+    // The pool house
+    SunLounger,
+    Parasol,
+    SwimBoards,
+    BeachBall,
+
+    // Beside the running track
+    Hurdle,
+    WaterTable,
+    RunningShoes,
+    Cones,
+
+    // The badminton hall
+    RacketStand,
+    Shuttlecocks,
+    UmpireChair,
+    CourtBench,
+
+    // The tent
+    Campfire,
+    Backpack,
+    CampChair,
+    CampStove,
+
+    // The yoga pavilion
+    YogaMats,
+    StoneStack,
+    SingingBowl,
+    Fountain,
+
+    // The Muay Thai ring
+    GloveStand,
+    CornerStool,
+    KickPads,
+    Gong,
 }
 
 // The inside of one place on a member's Community island (Part 168), in "island_rooms": a wall colour and
-// what stands in its three spots. A member can have one row for each kind of place, so more places can get
-// an inside later without touching the table. No row means they never changed that room, and then it looks
-// as IslandRoomRules.Standard says. Saved as words, like the island itself (Data/CommunityIsland.cs). An
-// empty spot is null. The rows go with the account.
+// what stands in its three spots. A member can have one row for each kind of place. No row means they never
+// changed that room, and then it looks as IslandRoomRules.Standard says. Saved as words of at most 20
+// letters, like the island itself (Data/CommunityIsland.cs), so a new thing needs no migration. An empty
+// spot is null. The rows go with the account.
 public class IslandRoom
 {
     // The primary key is the pair: one room a place for each member
